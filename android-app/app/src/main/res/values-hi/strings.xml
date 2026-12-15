@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_overview">सारांश</string>
+    <string name="nav_ledger">लेन-देन</string>
+    <string name="nav_accounts">खाते</string>
+    <string name="nav_loans">ऋण</string>
+    <string name="nav_settings">डेटा</string>
+
+    <string name="label_net_worth">कुल निवल संपत्ति</string>
+    <string name="label_total_assets">कुल संपत्ति</string>
+    <string name="label_total_liabilities">कुल देनदारियां</string>
+    <string name="label_receivables">प्राप्य राशि</string>
+    <string name="label_loans_payable">देय ऋण</string>
+
+    <string name="tx_type_expense">व्यय</string>
+    <string name="tx_type_income">आय</string>
+    <string name="tx_type_transfer">स्थानांतरण</string>
+
+    <string name="debt_receivable">प्राप्य</string>
+    <string name="debt_payable">देय ऋण</string>
+    <string name="debt_status_open">खुला</string>
+    <string name="debt_status_partial">आंशिक</string>
+    <string name="debt_status_settled">निपटारा</string>
+    <string name="debt_status_overdue">अतिदेय</string>
+
+    <string name="action_add_entry">नई प्रविष्टि</string>
+    <string name="action_add_account">नया खाता</string>
+    <string name="action_add_loan">ऋण जोड़ें</string>
+    <string name="action_record_payment">भुगतान दर्ज करें</string>
+    <string name="action_save">सहेजें</string>
+    <string name="action_cancel">रद्द करें</string>
+    <string name="action_export_csv">CSV निर्यात करें</string>
+    <string name="action_import_csv">CSV आयात करें</string>
+    <string name="action_export_json">JSON बैकअप निर्यात</string>
+    <string name="action_import_json">JSON बैकअप पुनर्स्थापित</string>
+
+    <string name="hint_amount">राशि</string>
+    <string name="hint_category">श्रेणी</string>
+    <string name="hint_note">टिप्पणी</string>
+    <string name="hint_account_name">खाते का नाम</string>
+    <string name="hint_institution">बैंक / संस्था</string>
+    <string name="hint_counterparty">व्यक्ति या ऋणदाता</string>
+    <string name="hint_apr">वार्षिक ब्याज %</string>
+
+    <string name="section_language">भाषा</string>
+    <string name="section_currency">मुद्रा</string>
+    <string name="section_data_exchange">आयात और निर्यात</string>
+    <string name="msg_export_success">निर्यात सफल रहा</string>
+    <string name="msg_import_success">%1$d लेन-देन आयात किए गए</string>
+    <string name="msg_backup_restored">%1$d खाते पुनर्स्थापित हुए</string>
+    <string name="msg_operation_failed">विफल: %1$s</string>
+    <string name="filter_all">सभी</string>
+</resources>

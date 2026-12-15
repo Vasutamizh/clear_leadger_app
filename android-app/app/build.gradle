@@ -1,0 +1,120 @@
+plugins {
+    id 'com.android.application'
+}
+
+def loadEnvConfig() {
+    def env = new Properties()
+    def envFile = rootProject.file("app.env")
+    if (!envFile.exists()) {
+        envFile = rootProject.file("app.env.example")
+    }
+    if (envFile.exists()) {
+        envFile.eachLine("UTF-8") { raw ->
+            def line = raw.trim()
+            if (line.isEmpty() || line.startsWith("#")) return
+            def idx = line.indexOf("=")
+            if (idx <= 0) return
+            def key = line.substring(0, idx).trim()
+            def val = line.substring(idx + 1).trim()
+            if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+                val = val.substring(1, val.length() - 1)
+            }
+            env.setProperty(key, val)
+        }
+    }
+    return env
+}
+
+def envCfg = loadEnvConfig()
+def envStr = { String k, String d -> envCfg.getProperty(k, d) }
+def envInt = { String k, int d -> Integer.parseInt(envCfg.getProperty(k, String.valueOf(d))) }
+def envBool = { String k, boolean d -> Boolean.parseBoolean(envCfg.getProperty(k, String.valueOf(d))) }
+
+android {
+    namespace 'com.clearledger.app'
+    compileSdk envInt("COMPILE_SDK", 34)
+
+    defaultConfig {
+        applicationId envStr("APP_ID", "com.clearledger.app")
+        minSdk envInt("MIN_SDK", 26)
+        targetSdk envInt("TARGET_SDK", 34)
+        versionCode envInt("VERSION_CODE", 1)
+        versionName envStr("VERSION_NAME", "1.0.0")
+
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+        resValue "string", "app_name", envStr("APP_NAME", "ClearLedger")
+        buildConfigField "String", "DB_NAME", "\"${envStr('DB_NAME', 'clear_ledger.db')}\""
+        buildConfigField "String", "PREFS_NAME", "\"${envStr('PREFS_NAME', 'clearledger_prefs')}\""
+        buildConfigField "boolean", "SEED_DEMO_DATA", "${envBool('SEED_DEMO_DATA', true)}"
+        buildConfigField "String", "DEFAULT_LOCALE", "\"${envStr('DEFAULT_LOCALE', 'en')}\""
+        buildConfigField "String", "DEFAULT_CURRENCY", "\"${envStr('DEFAULT_CURRENCY', 'USD')}\""
+        buildConfigField "String", "SUPPORTED_LOCALES", "\"${envStr('SUPPORTED_LOCALES', 'en,es,ta,hi,fr')}\""
+        buildConfigField "String", "SUPPORTED_CURRENCIES", "\"${envStr('SUPPORTED_CURRENCIES', 'USD,INR,EUR,GBP,JPY')}\""
+        buildConfigField "int", "DEFAULT_LOAN_DUE_DAYS", "${envInt('DEFAULT_LOAN_DUE_DAYS', 30)}"
+        buildConfigField "int", "RECENT_TX_LIMIT", "${envInt('RECENT_TX_LIMIT', 8)}"
+        buildConfigField "int", "BACKUP_SCHEMA_VERSION", "${envInt('BACKUP_SCHEMA_VERSION', 1)}"
+        buildConfigField "String", "EXPORT_CSV_FILENAME", "\"${envStr('EXPORT_CSV_FILENAME', 'clearledger-transactions.csv')}\""
+        buildConfigField "String", "EXPORT_JSON_FILENAME", "\"${envStr('EXPORT_JSON_FILENAME', 'clearledger-backup.json')}\""
+
+        javaCompileOptions {
+            annotationProcessorOptions {
+                arguments += [
+                    "room.schemaLocation": "$projectDir/schemas".toString(),
+                    "room.incremental": "true"
+                ]
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            applicationIdSuffix ".debug"
+            debuggable true
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled true
+    }
+
+    buildFeatures {
+        viewBinding true
+        buildConfig true
+    }
+}
+
+dependencies {
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.2'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'com.google.android.material:material:1.12.0'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    implementation 'androidx.recyclerview:recyclerview:1.3.2'
+    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
+
+    // Lifecycle & MVVM
+    def lifecycleVersion = "2.8.4"
+    implementation "androidx.lifecycle:lifecycle-viewmodel:$lifecycleVersion"
+    implementation "androidx.lifecycle:lifecycle-livedata:$lifecycleVersion"
+    implementation "androidx.lifecycle:lifecycle-runtime:$lifecycleVersion"
+
+    // Room SQLite Persistence
+    def roomVersion = "2.6.1"
+    implementation "androidx.room:room-runtime:$roomVersion"
+    annotationProcessor "androidx.room:room-compiler:$roomVersion"
+
+    // JSON Serialization for Backup Import/Export
+    implementation 'com.google.code.gson:gson:2.11.0'
+
+    // Unit Testing
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.6.1'
+}

@@ -1,0 +1,6 @@
+{
+  "name": "ClearLedger",
+  "description": "Personal finance ledger for daily expenses, incomes, asset/liability transfers, loans & receivables with CSV/JSON import-export, multi-language i18n, and a downloadable Java 17 Gradle Android project.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

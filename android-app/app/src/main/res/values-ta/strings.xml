@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_overview">கண்ணோட்டம்</string>
+    <string name="nav_ledger">பதிவுகள்</string>
+    <string name="nav_accounts">கணக்குகள்</string>
+    <string name="nav_loans">கடன்கள்</string>
+    <string name="nav_settings">பரிமாற்றம்</string>
+
+    <string name="label_net_worth">நிகர மதிப்பு</string>
+    <string name="label_total_assets">மொத்த சொத்துக்கள்</string>
+    <string name="label_total_liabilities">மொத்த பொறுப்புகள்</string>
+    <string name="label_receivables">வரவேண்டியவை</string>
+    <string name="label_loans_payable">செலுத்தவேண்டிய கடன்கள்</string>
+
+    <string name="tx_type_expense">செலவு</string>
+    <string name="tx_type_income">வருமானம்</string>
+    <string name="tx_type_transfer">பரிமாற்றம்</string>
+
+    <string name="debt_receivable">வரவேண்டியது</string>
+    <string name="debt_payable">கடன்</string>
+    <string name="debt_status_open">திறந்தநிலை</string>
+    <string name="debt_status_partial">பகுதி</string>
+    <string name="debt_status_settled">தீர்க்கப்பட்டது</string>
+    <string name="debt_status_overdue">காலாவதியானது</string>
+
+    <string name="action_add_entry">புதிய பதிவு</string>
+    <string name="action_add_account">புதிய கணக்கு</string>
+    <string name="action_add_loan">கடன் சேர்</string>
+    <string name="action_record_payment">கட்டணம் பதிவு செய்</string>
+    <string name="action_save">சேமி</string>
+    <string name="action_cancel">ரத்து செய்</string>
+    <string name="action_export_csv">CSV ஏற்றுமதி</string>
+    <string name="action_import_csv">CSV இறக்குமதி</string>
+    <string name="action_export_json">JSON காப்பு ஏற்றுமதி</string>
+    <string name="action_import_json">JSON காப்பு மீட்டமை</string>
+
+    <string name="hint_amount">தொகை</string>
+    <string name="hint_category">வகை</string>
+    <string name="hint_note">குறிப்பு</string>
+    <string name="hint_account_name">கணக்கு பெயர்</string>
+    <string name="hint_institution">வங்கி / நிறுவனம்</string>
+    <string name="hint_counterparty">நபர் அல்லது கடன் வழங்குநர்</string>
+    <string name="hint_apr">ஆண்டு வட்டி %</string>
+
+    <string name="section_language">மொழி</string>
+    <string name="section_currency">நாணயம்</string>
+    <string name="section_data_exchange">இறக்குமதி மற்றும் ஏற்றுமதி</string>
+    <string name="msg_export_success">ஏற்றுமதி வெற்றிகரமாக முடிந்தது</string>
+    <string name="msg_import_success">%1$d பதிவுகள் இறக்குமதி செய்யப்பட்டன</string>
+    <string name="msg_backup_restored">%1$d கணக்குகள் மீட்டமைக்கப்பட்டன</string>
+    <string name="msg_operation_failed">தோல்வி: %1$s</string>
+    <string name="filter_all">அனைத்தும்</string>
+</resources>

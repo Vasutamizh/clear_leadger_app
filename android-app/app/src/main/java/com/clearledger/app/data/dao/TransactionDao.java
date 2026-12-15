@@ -1,0 +1,27 @@
+package com.clearledger.app.data.dao;
+
+import androidx.lifecycle.LiveData;
+import androidx.room.Dao;
+import androidx.room.Delete;
+import androidx.room.Insert;
+import androidx.room.Query;
+import com.clearledger.app.data.entity.TransactionEntity;
+import java.util.List;
+
+@Dao
+public interface TransactionDao {
+    @Query("SELECT * FROM transactions ORDER BY occurredAtEpochMs DESC, id DESC")
+    LiveData<List<TransactionEntity>> observeAll();
+
+    @Query("SELECT * FROM transactions ORDER BY occurredAtEpochMs DESC, id DESC")
+    List<TransactionEntity> getAllSync();
+
+    @Insert
+    long insert(TransactionEntity tx);
+
+    @Delete
+    void delete(TransactionEntity tx);
+
+    @Query("DELETE FROM transactions")
+    void deleteAllSync();
+}

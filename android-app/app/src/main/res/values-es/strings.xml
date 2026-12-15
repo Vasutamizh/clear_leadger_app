@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_overview">Resumen</string>
+    <string name="nav_ledger">Movimientos</string>
+    <string name="nav_accounts">Cuentas</string>
+    <string name="nav_loans">Préstamos</string>
+    <string name="nav_settings">Datos</string>
+
+    <string name="label_net_worth">Patrimonio Neto</string>
+    <string name="label_total_assets">Activos Totales</string>
+    <string name="label_total_liabilities">Pasivos Totales</string>
+    <string name="label_receivables">Por Cobrar</string>
+    <string name="label_loans_payable">Por Pagar</string>
+
+    <string name="tx_type_expense">Gasto</string>
+    <string name="tx_type_income">Ingreso</string>
+    <string name="tx_type_transfer">Transferencia</string>
+
+    <string name="debt_receivable">Por Cobrar</string>
+    <string name="debt_payable">Préstamo</string>
+    <string name="debt_status_open">Abierto</string>
+    <string name="debt_status_partial">Parcial</string>
+    <string name="debt_status_settled">Liquidado</string>
+    <string name="debt_status_overdue">Vencido</string>
+
+    <string name="action_add_entry">Nuevo Registro</string>
+    <string name="action_add_account">Nueva Cuenta</string>
+    <string name="action_add_loan">Nuevo Préstamo</string>
+    <string name="action_record_payment">Registrar Pago</string>
+    <string name="action_save">Guardar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_export_csv">Exportar CSV</string>
+    <string name="action_import_csv">Importar CSV</string>
+    <string name="action_export_json">Exportar Respaldo JSON</string>
+    <string name="action_import_json">Restaurar Respaldo JSON</string>
+
+    <string name="hint_amount">Monto</string>
+    <string name="hint_category">Categoría</string>
+    <string name="hint_note">Nota</string>
+    <string name="hint_account_name">Nombre de la cuenta</string>
+    <string name="hint_institution">Institución / Banco</string>
+    <string name="hint_counterparty">Persona o Entidad</string>
+    <string name="hint_apr">Tasa Anual %</string>
+
+    <string name="section_language">Idioma (i18n)</string>
+    <string name="section_currency">Moneda</string>
+    <string name="section_data_exchange">Importar y Exportar</string>
+    <string name="msg_export_success">Exportación completada</string>
+    <string name="msg_import_success">Se importaron %1$d movimientos</string>
+    <string name="msg_backup_restored">Restauradas %1$d cuentas y %2$d transacciones</string>
+    <string name="msg_operation_failed">Error: %1$s</string>
+    <string name="filter_all">Todos</string>
+</resources>

@@ -1,0 +1,1075 @@
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  Download,
+  Monitor,
+  Plus,
+  Search,
+  Smartphone,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { AndroidSourceExplorer } from './components/AndroidSourceExplorer';
+import { EntryModal, type ModalMode } from './components/EntryModal';
+import { MobilePreview } from './components/MobilePreview';
+import { appConfig } from './config/appConfig';
+import { LOCALE_OPTIONS, TRANSLATIONS } from './i18n/translations';
+import {
+  isLiabilityType,
+  type Account,
+  type AccountType,
+  type CurrencyCode,
+  type DebtDirection,
+  type LedgerBackupPayload,
+  type LedgerTransaction,
+  type LoanReceivable,
+  type SupportedLocale,
+  type TransactionType,
+} from './types/ledger';
+import {
+  applyTransactionToAccounts,
+  buildBackupJson,
+  createInitialLedgerState,
+  exportTransactionsToCsv,
+  formatDate,
+  formatMoney,
+  parseCsvTransactions,
+  reverseTransactionFromAccounts,
+} from './utils/ledgerEngine';
+
+type WorkspaceTab = 'overview' | 'transactions' | 'accounts' | 'loans' | 'android';
+
+interface StoredWorkspace {
+  accounts: Account[];
+  transactions: LedgerTransaction[];
+  loans: LoanReceivable[];
+  locale: SupportedLocale;
+  currency: CurrencyCode;
+}
+
+function loadInitialWorkspace(): StoredWorkspace {
+  try {
+    const raw = localStorage.getItem(appConfig.storageKey);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<StoredWorkspace>;
+      if (Array.isArray(parsed.accounts) && Array.isArray(parsed.transactions) && Array.isArray(parsed.loans)) {
+        return {
+          accounts: parsed.accounts,
+          transactions: parsed.transactions,
+          loans: parsed.loans,
+          locale: parsed.locale ?? appConfig.defaultLocale,
+          currency: parsed.currency ?? appConfig.defaultCurrency,
+        };
+      }
+    }
+  } catch {
+    // Fall back to fresh seed data
+  }
+  const seed = createInitialLedgerState();
+  return { ...seed, locale: appConfig.defaultLocale, currency: appConfig.defaultCurrency };
+}
+
+export default function App() {
+  const initial = useMemo(() => loadInitialWorkspace(), []);
+  const [accounts, setAccounts] = useState<Account[]>(initial.accounts);
+  const [transactions, setTransactions] = useState<LedgerTransaction[]>(initial.transactions);
+  const [loans, setLoans] = useState<LoanReceivable[]>(initial.loans);
+  const [locale, setLocale] = useState<SupportedLocale>(initial.locale);
+  const [currency, setCurrency] = useState<CurrencyCode>(initial.currency);
+
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('overview');
+  const [phonePreview, setPhonePreview] = useState(false);
+  const [modalMode, setModalMode] = useState<ModalMode | null>(null);
+
+  const [txFilter, setTxFilter] = useState<'ALL' | TransactionType>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debtFilter, setDebtFilter] = useState<'ALL' | DebtDirection>('ALL');
+  const [exchangeFeedback, setExchangeFeedback] = useState<string | null>(null);
+
+  const csvInputRef = useRef<HTMLInputElement>(null);
+  const jsonInputRef = useRef<HTMLInputElement>(null);
+
+  const t = TRANSLATIONS[locale];
+
+  useEffect(() => {
+    const payload: StoredWorkspace = { accounts, transactions, loans, locale, currency };
+    localStorage.setItem(appConfig.storageKey, JSON.stringify(payload));
+  }, [accounts, transactions, loans, locale, currency]);
+
+  const accountById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
+
+  const metrics = useMemo(() => {
+    const totalAssets = accounts
+      .filter((a) => !isLiabilityType(a.type))
+      .reduce((sum, a) => sum + a.balanceMinorUnits, 0);
+    const totalLiabilities = accounts
+      .filter((a) => isLiabilityType(a.type))
+      .reduce((sum, a) => sum + a.balanceMinorUnits, 0);
+    const totalReceivables = loans
+      .filter((l) => l.direction === 'RECEIVABLE')
+      .reduce((sum, l) => sum + l.remainingMinorUnits, 0);
+    const totalPayables = loans
+      .filter((l) => l.direction === 'LOAN_PAYABLE')
+      .reduce((sum, l) => sum + l.remainingMinorUnits, 0);
+    const totalIncome = transactions
+      .filter((tx) => tx.type === 'INCOME')
+      .reduce((sum, tx) => sum + tx.amountMinorUnits, 0);
+    const totalExpense = transactions
+      .filter((tx) => tx.type === 'EXPENSE')
+      .reduce((sum, tx) => sum + tx.amountMinorUnits, 0);
+
+    return {
+      totalAssets,
+      totalLiabilities,
+      netWorth: totalAssets - totalLiabilities,
+      totalReceivables,
+      totalPayables,
+      netDebt: totalReceivables - totalPayables,
+      totalIncome,
+      totalExpense,
+    };
+  }, [accounts, loans, transactions]);
+
+  const filteredTransactions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return transactions.filter((tx) => {
+      if (txFilter !== 'ALL' && tx.type !== txFilter) return false;
+      if (!q) return true;
+      const fromName = accountById.get(tx.accountId)?.name.toLowerCase() ?? '';
+      const toName = tx.toAccountId ? accountById.get(tx.toAccountId)?.name.toLowerCase() ?? '' : '';
+      return (
+        tx.category.toLowerCase().includes(q) ||
+        tx.note.toLowerCase().includes(q) ||
+        fromName.includes(q) ||
+        toName.includes(q)
+      );
+    });
+  }, [transactions, txFilter, searchQuery, accountById]);
+
+  const filteredLoans = useMemo(() => {
+    if (debtFilter === 'ALL') return loans;
+    return loans.filter((l) => l.direction === debtFilter);
+  }, [loans, debtFilter]);
+
+  const handleAddTransaction = (payload: {
+    type: TransactionType;
+    amountMinorUnits: number;
+    accountId: number;
+    toAccountId: number | null;
+    category: string;
+    note: string;
+    occurredAtEpochMs: number;
+  }) => {
+    const nextId = (transactions.reduce((max, item) => Math.max(max, item.id), 100) || 100) + 1;
+    const newTx: LedgerTransaction = { id: nextId, ...payload };
+    setAccounts((prev) => applyTransactionToAccounts(prev, payload));
+    setTransactions((prev) => [newTx, ...prev].sort((a, b) => b.occurredAtEpochMs - a.occurredAtEpochMs));
+  };
+
+  const handleDeleteTransaction = (tx: LedgerTransaction) => {
+    setAccounts((prev) => reverseTransactionFromAccounts(prev, tx));
+    setTransactions((prev) => prev.filter((item) => item.id !== tx.id));
+  };
+
+  const handleAddAccount = (payload: {
+    name: string;
+    type: AccountType;
+    institution: string;
+    balanceMinorUnits: number;
+  }) => {
+    const nextId = (accounts.reduce((max, item) => Math.max(max, item.id), 0) || 0) + 1;
+    setAccounts((prev) => [
+      ...prev,
+      {
+        id: nextId,
+        name: payload.name,
+        type: payload.type,
+        currencyCode: currency,
+        balanceMinorUnits: payload.balanceMinorUnits,
+        institution: payload.institution,
+        createdAtEpochMs: Date.now(),
+      },
+    ]);
+  };
+
+  const handleAddLoan = (payload: {
+    direction: DebtDirection;
+    counterpartyName: string;
+    principalMinorUnits: number;
+    interestRateBps: number;
+    dueAtEpochMs: number;
+    linkedAccountId: number;
+    note: string;
+  }) => {
+    const nextId = (loans.reduce((max, item) => Math.max(max, item.id), 200) || 200) + 1;
+    setLoans((prev) => [
+      {
+        id: nextId,
+        direction: payload.direction,
+        counterpartyName: payload.counterpartyName,
+        principalMinorUnits: payload.principalMinorUnits,
+        remainingMinorUnits: payload.principalMinorUnits,
+        interestRateBps: payload.interestRateBps,
+        dueAtEpochMs: payload.dueAtEpochMs,
+        linkedAccountId: payload.linkedAccountId,
+        status: 'OPEN',
+        note: payload.note,
+        createdAtEpochMs: Date.now(),
+      },
+      ...prev,
+    ]);
+  };
+
+  const handleRecordRepayment = (payload: {
+    loanId: number;
+    amountMinorUnits: number;
+    accountId: number;
+    note: string;
+  }) => {
+    const target = loans.find((l) => l.id === payload.loanId);
+    if (!target) return;
+    const applied = Math.min(payload.amountMinorUnits, target.remainingMinorUnits);
+    if (applied <= 0) return;
+
+    setLoans((prev) =>
+      prev.map((item) => {
+        if (item.id !== payload.loanId) return item;
+        const remaining = Math.max(0, item.remainingMinorUnits - applied);
+        return {
+          ...item,
+          remainingMinorUnits: remaining,
+          status: remaining === 0 ? 'SETTLED' : 'PARTIAL',
+        };
+      })
+    );
+
+    const txType: TransactionType = target.direction === 'RECEIVABLE' ? 'INCOME' : 'EXPENSE';
+    handleAddTransaction({
+      type: txType,
+      amountMinorUnits: applied,
+      accountId: payload.accountId,
+      toAccountId: null,
+      category: target.direction === 'RECEIVABLE' ? t.receivableLabel : t.loanPayableLabel,
+      note: `${target.counterpartyName}${payload.note ? ` · ${payload.note}` : ''}`,
+      occurredAtEpochMs: Date.now(),
+    });
+  };
+
+  const triggerDownload = (filename: string, content: string, mime: string) => {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportCsv = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const imported = parseCsvTransactions(text, accounts);
+      if (imported.length === 0) {
+        setExchangeFeedback(t.importErrorMsg);
+        return;
+      }
+      let nextAccounts = [...accounts];
+      let nextId = (transactions.reduce((max, item) => Math.max(max, item.id), 100) || 100) + 1;
+      const newRows: LedgerTransaction[] = [];
+      for (const tx of imported) {
+        nextAccounts = applyTransactionToAccounts(nextAccounts, tx);
+        newRows.push({ id: nextId++, ...tx });
+      }
+      setAccounts(nextAccounts);
+      setTransactions((prev) =>
+        [...newRows, ...prev].sort((a, b) => b.occurredAtEpochMs - a.occurredAtEpochMs)
+      );
+      setExchangeFeedback(`${t.importSuccessMsg} (${newRows.length})`);
+    } catch {
+      setExchangeFeedback(t.importErrorMsg);
+    }
+  };
+
+  const handleImportJson = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const backup = JSON.parse(text) as Partial<LedgerBackupPayload>;
+      if (!Array.isArray(backup.accounts) || !Array.isArray(backup.transactions)) {
+        setExchangeFeedback(t.importErrorMsg);
+        return;
+      }
+      setAccounts(backup.accounts);
+      setTransactions(backup.transactions);
+      setLoans(Array.isArray(backup.loansAndReceivables) ? backup.loansAndReceivables : []);
+      setExchangeFeedback(t.importSuccessMsg);
+    } catch {
+      setExchangeFeedback(t.importErrorMsg);
+    }
+  };
+
+  const navItems: { id: WorkspaceTab; label: string }[] = [
+    { id: 'overview', label: t.navOverview },
+    { id: 'transactions', label: t.navTransactions },
+    { id: 'accounts', label: t.navAccounts },
+    { id: 'loans', label: t.navLoans },
+    { id: 'android', label: t.navAndroid },
+  ];
+
+  const assetAccounts = accounts.filter((a) => !isLiabilityType(a.type));
+  const liabilityAccounts = accounts.filter((a) => isLiabilityType(a.type));
+
+  const flowTotal = Math.max(1, metrics.totalIncome + metrics.totalExpense);
+  const incomePct = Math.round((metrics.totalIncome / flowTotal) * 100);
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col">
+      {/* Top Bar Contract: 3 zones separated by gap-8 */}
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+          <button
+            type="button"
+            onClick={() => setActiveTab('overview')}
+            className="text-lg font-bold tracking-tight text-slate-900 font-display whitespace-nowrap shrink-0"
+          >
+            {appConfig.appName}
+          </button>
+
+          <nav className="hidden md:flex items-center gap-6 overflow-x-auto">
+            {navItems.map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`py-2 text-sm font-medium whitespace-nowrap shrink-0 border-b-2 transition-colors ${
+                    active
+                      ? 'border-[#0F4C5C] text-slate-900'
+                      : 'border-transparent text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                setModalMode(
+                  activeTab === 'accounts'
+                    ? { kind: 'account' }
+                    : activeTab === 'loans'
+                      ? { kind: 'loan' }
+                      : { kind: 'transaction' }
+                )
+              }
+              className="inline-flex items-center gap-2 py-2 px-4 rounded-lg bg-[#0F4C5C] text-white text-sm font-medium hover:bg-[#0B3945] transition-colors whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{t.newEntry}</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Nav Strip */}
+      <div className="md:hidden bg-white border-b border-slate-200 px-4 py-2 flex items-center gap-2 overflow-x-auto">
+        {navItems.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setActiveTab(item.id)}
+            className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 ${
+              activeTab === item.id
+                ? 'bg-[#0F4C5C] text-white'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Workspace Controls Toolbar: i18n, Currency, Import/Export, Phone Preview */}
+      <div className="bg-white border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="inline-flex items-center gap-2 text-xs text-slate-600">
+              <span>{t.languageLabel}</span>
+              <select
+                value={locale}
+                onChange={(e) => setLocale(e.target.value as SupportedLocale)}
+                className="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0F4C5C]"
+              >
+                {LOCALE_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="inline-flex items-center gap-2 text-xs text-slate-600">
+              <span>{t.currencyLabel}</span>
+              <select
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+                className="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-mono font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0F4C5C]"
+              >
+                {appConfig.supportedCurrencies.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {exchangeFeedback && (
+              <span className="text-xs text-[#0F4C5C] font-medium">{exchangeFeedback}</span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={csvInputRef}
+              type="file"
+              accept=".csv,text/csv"
+              onChange={handleImportCsv}
+              className="hidden"
+            />
+            <input
+              ref={jsonInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleImportJson}
+              className="hidden"
+            />
+
+            <button
+              type="button"
+              onClick={() => csvInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>{t.importCsv}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                triggerDownload(
+                  appConfig.exportCsvFilename,
+                  exportTransactionsToCsv(transactions, accounts),
+                  'text/csv;charset=utf-8'
+                )
+              }
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{t.exportCsv}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => jsonInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>{t.importJson}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                triggerDownload(
+                  appConfig.exportJsonFilename,
+                  buildBackupJson(accounts, transactions, loans),
+                  'application/json'
+                )
+              }
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{t.exportJson}</span>
+            </button>
+
+            {activeTab !== 'android' && (
+              <button
+                type="button"
+                onClick={() => setPhonePreview((v) => !v)}
+                className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
+                  phonePreview
+                    ? 'border-[#0F4C5C] bg-[#0F4C5C] text-white'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                {phonePreview ? <Monitor className="w-3.5 h-3.5" /> : <Smartphone className="w-3.5 h-3.5" />}
+                <span>{phonePreview ? t.desktopView : t.mobilePreview}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 flex-1">
+        {phonePreview && activeTab !== 'android' ? (
+          <MobilePreview
+            accounts={accounts}
+            transactions={transactions}
+            loans={loans}
+            currency={currency}
+            locale={locale}
+            t={t}
+            onAddEntry={() => setModalMode({ kind: 'transaction' })}
+            onRecordPayment={(loan) => setModalMode({ kind: 'repayment', loan })}
+          />
+        ) : (
+          <>
+            {activeTab === 'overview' && (
+              <div className="space-y-8">
+                {/* 4-column KPI strip */}
+                <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="rounded-xl bg-white border border-slate-200 p-5">
+                    <p className="text-xs font-medium text-slate-500">{t.netWorth}</p>
+                    <p className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-2">
+                      {formatMoney(metrics.netWorth, currency, locale)}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {t.totalAssets} − {t.totalLiabilities}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl bg-white border border-slate-200 p-5">
+                    <p className="text-xs font-medium text-slate-500">{t.totalAssets}</p>
+                    <p className="text-2xl font-bold text-emerald-700 font-mono tabular-nums mt-2">
+                      {formatMoney(metrics.totalAssets, currency, locale)}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {assetAccounts.length} {t.assetsSection}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl bg-white border border-slate-200 p-5">
+                    <p className="text-xs font-medium text-slate-500">{t.totalLiabilities}</p>
+                    <p className="text-2xl font-bold text-red-600 font-mono tabular-nums mt-2">
+                      {formatMoney(metrics.totalLiabilities, currency, locale)}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {liabilityAccounts.length} {t.liabilitiesSection}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl bg-white border border-slate-200 p-5">
+                    <p className="text-xs font-medium text-slate-500">{t.netDebtPosition}</p>
+                    <p className="text-2xl font-bold text-[#0F4C5C] font-mono tabular-nums mt-2">
+                      {formatMoney(metrics.netDebt, currency, locale)}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1 font-mono tabular-nums">
+                      {t.receivables}: {formatMoney(metrics.totalReceivables, currency, locale)} · {t.loansPayable}:{' '}
+                      {formatMoney(metrics.totalPayables, currency, locale)}
+                    </p>
+                  </div>
+                </section>
+
+                {/* Cashflow + Recent Ledger Split */}
+                <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                  <div className="lg:col-span-5 space-y-6">
+                    <div className="rounded-xl bg-white border border-slate-200 p-6">
+                      <h2 className="text-base font-semibold text-slate-900">{t.cashflowBreakdown}</h2>
+                      <div className="mt-4 space-y-3">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-slate-600">{t.income}</span>
+                          <span className="font-mono tabular-nums font-semibold text-emerald-700">
+                            {formatMoney(metrics.totalIncome, currency, locale)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-slate-600">{t.expense}</span>
+                          <span className="font-mono tabular-nums font-semibold text-red-600">
+                            {formatMoney(metrics.totalExpense, currency, locale)}
+                          </span>
+                        </div>
+                        <div className="h-2.5 w-full rounded-full bg-red-100 overflow-hidden mt-2">
+                          <div
+                            className="h-full bg-emerald-600 transition-all duration-300"
+                            style={{ width: `${incomePct}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl bg-white border border-slate-200 overflow-hidden">
+                      <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                        <h2 className="text-base font-semibold text-slate-900">{t.navAccounts}</h2>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('accounts')}
+                          className="text-xs font-medium text-[#0F4C5C] hover:underline"
+                        >
+                          {t.all}
+                        </button>
+                      </div>
+                      <div className="divide-y divide-slate-100">
+                        {accounts.map((acc) => {
+                          const liab = isLiabilityType(acc.type);
+                          return (
+                            <div
+                              key={acc.id}
+                              className="px-6 py-3.5 flex items-center justify-between gap-4"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-slate-900 truncate">{acc.name}</p>
+                                <p className="text-xs text-slate-500 truncate">
+                                  {liab ? t.liabilitiesSection : t.assetsSection}
+                                  {acc.institution ? ` · ${acc.institution}` : ''}
+                                </p>
+                              </div>
+                              <span
+                                className={`text-sm font-mono tabular-nums font-semibold shrink-0 ${
+                                  liab ? 'text-red-600' : 'text-emerald-700'
+                                }`}
+                              >
+                                {formatMoney(acc.balanceMinorUnits, currency, locale)}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-7 rounded-xl bg-white border border-slate-200 overflow-hidden">
+                    <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                      <h2 className="text-base font-semibold text-slate-900">{t.recentActivity}</h2>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('transactions')}
+                        className="text-xs font-medium text-[#0F4C5C] hover:underline"
+                      >
+                        {t.all}
+                      </button>
+                    </div>
+                    <div className="divide-y divide-slate-100">
+                      {transactions.slice(0, appConfig.recentTxLimit).map((tx) => {
+                        const fromAcc = accountById.get(tx.accountId)?.name ?? '';
+                        const toAcc = tx.toAccountId
+                          ? accountById.get(tx.toAccountId)?.name ?? ''
+                          : '';
+                        return (
+                          <div
+                            key={tx.id}
+                            className="px-6 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 text-slate-700">
+                                {tx.type === 'INCOME' ? (
+                                  <ArrowDownLeft className="w-4 h-4 text-emerald-700" />
+                                ) : tx.type === 'EXPENSE' ? (
+                                  <ArrowUpRight className="w-4 h-4 text-red-600" />
+                                ) : (
+                                  <ArrowLeftRight className="w-4 h-4 text-sky-700" />
+                                )}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-slate-900 truncate">
+                                  {tx.category}
+                                </p>
+                                <p className="text-xs text-slate-500 truncate">
+                                  {tx.type === 'INCOME'
+                                    ? t.income
+                                    : tx.type === 'EXPENSE'
+                                      ? t.expense
+                                      : t.transfer}{' '}
+                                  · {tx.type === 'TRANSFER' ? `${fromAcc} → ${toAcc}` : fromAcc} ·{' '}
+                                  {formatDate(tx.occurredAtEpochMs, locale)}
+                                </p>
+                              </div>
+                            </div>
+                            <span
+                              className={`text-sm font-mono tabular-nums font-semibold shrink-0 ${
+                                tx.type === 'INCOME'
+                                  ? 'text-emerald-700'
+                                  : tx.type === 'EXPENSE'
+                                    ? 'text-red-600'
+                                    : 'text-sky-700'
+                              }`}
+                            >
+                              {tx.type === 'INCOME' ? '+' : tx.type === 'EXPENSE' ? '-' : ''}
+                              {formatMoney(tx.amountMinorUnits, currency, locale)}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {activeTab === 'transactions' && (
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg self-start">
+                    {(['ALL', 'EXPENSE', 'INCOME', 'TRANSFER'] as const).map((kind) => (
+                      <button
+                        key={kind}
+                        type="button"
+                        onClick={() => setTxFilter(kind)}
+                        className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                          txFilter === kind
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {kind === 'ALL'
+                          ? t.all
+                          : kind === 'EXPENSE'
+                            ? t.expense
+                            : kind === 'INCOME'
+                              ? t.income
+                              : t.transfer}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="relative w-full sm:w-72">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder={t.searchPlaceholder}
+                      className="w-full h-10 pl-9 pr-3 rounded-lg border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0F4C5C]"
+                    />
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-white border border-slate-200 overflow-hidden">
+                  {filteredTransactions.length === 0 ? (
+                    <div className="p-10 text-center space-y-3">
+                      <p className="text-sm text-slate-600">{t.emptyTransactions}</p>
+                      <button
+                        type="button"
+                        onClick={() => setModalMode({ kind: 'transaction' })}
+                        className="py-2 px-4 rounded-lg bg-[#0F4C5C] text-white text-sm font-medium hover:bg-[#0B3945]"
+                      >
+                        {t.newEntry}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                            <th className="py-3 px-4">{t.dateLabel}</th>
+                            <th className="py-3 px-4">{t.categoryLabel}</th>
+                            <th className="py-3 px-4">{t.accountLabel}</th>
+                            <th className="py-3 px-4">{t.noteLabel}</th>
+                            <th className="py-3 px-4 text-right">{t.amountLabel}</th>
+                            <th className="py-3 px-4 w-12" />
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 text-sm">
+                          {filteredTransactions.map((tx) => {
+                            const fromAcc = accountById.get(tx.accountId)?.name ?? '';
+                            const toAcc = tx.toAccountId
+                              ? accountById.get(tx.toAccountId)?.name ?? ''
+                              : '';
+                            return (
+                              <tr key={tx.id} className="hover:bg-slate-50/70 transition-colors">
+                                <td className="py-3 px-4 text-xs text-slate-500 whitespace-nowrap font-mono tabular-nums">
+                                  {formatDate(tx.occurredAtEpochMs, locale)}
+                                </td>
+                                <td className="py-3 px-4 font-medium text-slate-900">
+                                  <span>{tx.category}</span>
+                                  <span className="text-xs text-slate-500 font-normal ml-2">
+                                    ·{' '}
+                                    {tx.type === 'INCOME'
+                                      ? t.income
+                                      : tx.type === 'EXPENSE'
+                                        ? t.expense
+                                        : t.transfer}
+                                  </span>
+                                </td>
+                                <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
+                                  {tx.type === 'TRANSFER' ? `${fromAcc} → ${toAcc}` : fromAcc}
+                                </td>
+                                <td className="py-3 px-4 text-slate-500 max-w-xs truncate">
+                                  {tx.note || '—'}
+                                </td>
+                                <td
+                                  className={`py-3 px-4 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
+                                    tx.type === 'INCOME'
+                                      ? 'text-emerald-700'
+                                      : tx.type === 'EXPENSE'
+                                        ? 'text-red-600'
+                                        : 'text-sky-700'
+                                  }`}
+                                >
+                                  {tx.type === 'INCOME' ? '+' : tx.type === 'EXPENSE' ? '-' : ''}
+                                  {formatMoney(tx.amountMinorUnits, currency, locale)}
+                                </td>
+                                <td className="py-3 px-2 text-right">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteTransaction(tx)}
+                                    title={t.deleteLabel}
+                                    aria-label={t.deleteLabel}
+                                    className="p-2 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'accounts' && (
+              <div className="space-y-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4 text-sm text-slate-600">
+                    <span>
+                      {t.totalAssets}:{' '}
+                      <strong className="font-mono tabular-nums text-emerald-700">
+                        {formatMoney(metrics.totalAssets, currency, locale)}
+                      </strong>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      {t.totalLiabilities}:{' '}
+                      <strong className="font-mono tabular-nums text-red-600">
+                        {formatMoney(metrics.totalLiabilities, currency, locale)}
+                      </strong>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setModalMode({ kind: 'account' })}
+                    className="inline-flex items-center gap-1.5 py-2 px-4 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-900 hover:bg-slate-50"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>{t.addAccount}</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="rounded-xl bg-white border border-slate-200 overflow-hidden">
+                    <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                      <h2 className="text-base font-semibold text-slate-900">{t.assetsSection}</h2>
+                      <span className="text-sm font-mono tabular-nums font-semibold text-emerald-700">
+                        {formatMoney(metrics.totalAssets, currency, locale)}
+                      </span>
+                    </div>
+                    <div className="divide-y divide-slate-100">
+                      {assetAccounts.map((acc) => (
+                        <div key={acc.id} className="px-6 py-4 flex items-center justify-between gap-4">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-slate-900">{acc.name}</p>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              {acc.type.replace('ASSET_', '')}
+                              {acc.institution ? ` · ${acc.institution}` : ''}
+                            </p>
+                          </div>
+                          <span className="text-base font-mono tabular-nums font-semibold text-emerald-700">
+                            {formatMoney(acc.balanceMinorUnits, currency, locale)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-white border border-slate-200 overflow-hidden">
+                    <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                      <h2 className="text-base font-semibold text-slate-900">
+                        {t.liabilitiesSection}
+                      </h2>
+                      <span className="text-sm font-mono tabular-nums font-semibold text-red-600">
+                        {formatMoney(metrics.totalLiabilities, currency, locale)}
+                      </span>
+                    </div>
+                    <div className="divide-y divide-slate-100">
+                      {liabilityAccounts.map((acc) => (
+                        <div key={acc.id} className="px-6 py-4 flex items-center justify-between gap-4">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-slate-900">{acc.name}</p>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              {acc.type.replace('LIABILITY_', '').replace('_', ' ')}
+                              {acc.institution ? ` · ${acc.institution}` : ''}
+                            </p>
+                          </div>
+                          <span className="text-base font-mono tabular-nums font-semibold text-red-600">
+                            {formatMoney(acc.balanceMinorUnits, currency, locale)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'loans' && (
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
+                    {(['ALL', 'RECEIVABLE', 'LOAN_PAYABLE'] as const).map((dir) => (
+                      <button
+                        key={dir}
+                        type="button"
+                        onClick={() => setDebtFilter(dir)}
+                        className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                          debtFilter === dir
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {dir === 'ALL'
+                          ? t.all
+                          : dir === 'RECEIVABLE'
+                            ? t.receivables
+                            : t.loansPayable}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setModalMode({ kind: 'loan' })}
+                    className="inline-flex items-center gap-1.5 py-2 px-4 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-900 hover:bg-slate-50"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>{t.addLoan}</span>
+                  </button>
+                </div>
+
+                {filteredLoans.length === 0 ? (
+                  <div className="rounded-xl bg-white border border-slate-200 p-10 text-center">
+                    <p className="text-sm text-slate-600">{t.emptyLoans}</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {filteredLoans.map((loan) => {
+                      const settled = loan.remainingMinorUnits <= 0 || loan.status === 'SETTLED';
+                      const paidPct =
+                        loan.principalMinorUnits > 0
+                          ? Math.round(
+                              ((loan.principalMinorUnits - loan.remainingMinorUnits) /
+                                loan.principalMinorUnits) *
+                                100
+                            )
+                          : 100;
+                      const statusText =
+                        loan.status === 'SETTLED'
+                          ? t.settled
+                          : loan.status === 'PARTIAL'
+                            ? t.partial
+                            : loan.status === 'OVERDUE'
+                              ? t.overdue
+                              : t.open;
+
+                      return (
+                        <div
+                          key={loan.id}
+                          className="rounded-xl bg-white border border-slate-200 p-5 flex flex-col justify-between gap-4"
+                        >
+                          <div className="space-y-2">
+                            <div className="flex items-start justify-between gap-3">
+                              <div>
+                                <h3 className="text-base font-semibold text-slate-900">
+                                  {loan.counterpartyName}
+                                </h3>
+                                <p className="text-xs text-slate-500 mt-0.5">
+                                  {loan.direction === 'RECEIVABLE'
+                                    ? t.receivableLabel
+                                    : t.loanPayableLabel}{' '}
+                                  · {statusText} · {(loan.interestRateBps / 100).toFixed(2)}% APR ·{' '}
+                                  {t.duePrefix} {formatDate(loan.dueAtEpochMs, locale)}
+                                </p>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <p
+                                  className={`text-lg font-mono tabular-nums font-bold ${
+                                    loan.direction === 'RECEIVABLE'
+                                      ? 'text-[#0F4C5C]'
+                                      : 'text-amber-700'
+                                  }`}
+                                >
+                                  {formatMoney(loan.remainingMinorUnits, currency, locale)}
+                                </p>
+                                <p className="text-xs text-slate-500 font-mono tabular-nums">
+                                  {t.remainingOf}{' '}
+                                  {formatMoney(loan.principalMinorUnits, currency, locale)}
+                                </p>
+                              </div>
+                            </div>
+
+                            {loan.note && <p className="text-xs text-slate-600">{loan.note}</p>}
+
+                            <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                              <div
+                                className={`h-full transition-all duration-300 ${
+                                  settled ? 'bg-emerald-600' : 'bg-[#0F4C5C]'
+                                }`}
+                                style={{ width: `${paidPct}%` }}
+                              />
+                            </div>
+                          </div>
+
+                          {!settled && (
+                            <div className="pt-2 border-t border-slate-100 flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => setModalMode({ kind: 'repayment', loan })}
+                                className="py-2 px-4 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-900 transition-colors"
+                              >
+                                {t.recordPayment}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'android' && <AndroidSourceExplorer t={t} />}
+          </>
+        )}
+      </main>
+
+      {modalMode && (
+        <EntryModal
+          mode={modalMode}
+          accounts={accounts}
+          currency={currency}
+          t={t}
+          onClose={() => setModalMode(null)}
+          onSubmitTransaction={handleAddTransaction}
+          onSubmitAccount={handleAddAccount}
+          onSubmitLoan={handleAddLoan}
+          onSubmitRepayment={handleRecordRepayment}
+        />
+      )}
+    </div>
+  );
+}
