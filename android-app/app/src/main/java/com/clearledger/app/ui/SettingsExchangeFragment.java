@@ -19,6 +19,7 @@ import com.clearledger.app.data.AppDatabase;
 import com.clearledger.app.databinding.FragmentSettingsExchangeBinding;
 import com.clearledger.app.util.DataExchangeService;
 import com.clearledger.app.util.LocaleHelper;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -142,6 +143,21 @@ public class SettingsExchangeFragment extends Fragment {
         binding.btnImportCsv.setOnClickListener(v -> importCsvLauncher.launch(new String[]{"text/csv", "text/comma-separated-values", "*/*"}));
         binding.btnExportJson.setOnClickListener(v -> exportJsonLauncher.launch(BuildConfig.EXPORT_JSON_FILENAME));
         binding.btnImportJson.setOnClickListener(v -> importJsonLauncher.launch(new String[]{"application/json", "*/*"}));
+
+        binding.btnResetDemoData.setOnClickListener(v -> {
+            viewModel.resetDemoData();
+            showToast(getString(R.string.msg_demo_restored));
+        });
+
+        binding.btnClearAllData.setOnClickListener(v -> new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.action_clear_data)
+                .setMessage(R.string.confirm_clear_data)
+                .setPositiveButton(R.string.action_delete, (d, w) -> {
+                    viewModel.clearAllData();
+                    showToast(getString(R.string.msg_data_cleared));
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show());
     }
 
     private void showToast(String message) {

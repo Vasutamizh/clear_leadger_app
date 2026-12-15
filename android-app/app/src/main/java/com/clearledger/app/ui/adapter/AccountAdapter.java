@@ -16,8 +16,17 @@ import java.util.List;
 
 public class AccountAdapter extends RecyclerView.Adapter<AccountAdapter.ViewHolder> {
 
+    public interface OnAccountClickListener {
+        void onAccountClick(@NonNull AccountEntity account);
+    }
+
     private final List<AccountEntity> items = new ArrayList<>();
+    private final OnAccountClickListener clickListener;
     private String currencyCode = BuildConfig.DEFAULT_CURRENCY;
+
+    public AccountAdapter(@NonNull OnAccountClickListener clickListener) {
+        this.clickListener = clickListener;
+    }
 
     public void submitData(@NonNull List<AccountEntity> accounts, @NonNull String currencyCode) {
         this.items.clear();
@@ -53,6 +62,7 @@ public class AccountAdapter extends RecyclerView.Adapter<AccountAdapter.ViewHold
         holder.binding.tvAccountBalance.setTextColor(ContextCompat.getColor(
                 ctx, acc.isLiability() ? R.color.semantic_expense : R.color.semantic_income
         ));
+        holder.itemView.setOnClickListener(v -> clickListener.onAccountClick(acc));
     }
 
     @Override

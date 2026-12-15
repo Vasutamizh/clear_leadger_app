@@ -46,6 +46,17 @@ public class LedgerRepository {
         AppDatabase.WRITE_EXECUTOR.execute(() -> accountDao.insert(account));
     }
 
+    public void updateAccount(@NonNull AccountEntity account) {
+        AppDatabase.WRITE_EXECUTOR.execute(() -> accountDao.update(account));
+    }
+
+    public void deleteAccount(@NonNull AccountEntity account) {
+        AppDatabase.WRITE_EXECUTOR.execute(() -> db.runInTransaction(() -> {
+            transactionDao.deleteByToAccountIdSync(account.id);
+            accountDao.delete(account);
+        }));
+    }
+
     public void recordTransaction(
             @NonNull TransactionType type,
             long amountMinorUnits,
@@ -59,78 +70,118 @@ public class LedgerRepository {
             throw new IllegalArgumentException("Amount must be positive");
         }
         AppDatabase.WRITE_EXECUTOR.execute(() -> db.runInTransaction(() -> {
-            AccountEntity source = accountDao.findByIdSync(accountId);
-            if (source == null) {
-                throw new IllegalStateException("Source account not found");
-            }
-
-            switch (type) {
-                case EXPENSE -> {
-                    // Expense reduces an asset balance, or increases a liability balance (e.g. credit card)
-                    long delta = source.isLiability() ? amountMinorUnits : -amountMinorUnits;
-                    accountDao.adjustBalanceSync(source.id, delta);
-                }
-                case INCOME -> {
-                    // Income increases an asset balance, or reduces a liability balance
-                    long delta = source.isLiability() ? -amountMinorUnits : amountMinorUnits;
-                    accountDao.adjustBalanceSync(source.id, delta);
-                }
-                case TRANSFER -> {
-                    if (toAccountId == null || toAccountId == accountId) {
-                        throw new IllegalArgumentException("Transfer requires a distinct destination account");
-                    }
-                    AccountEntity target = accountDao.findByIdSync(toAccountId);
-                    if (target == null) {
-                        throw new IllegalStateException("Destination account not found");
-                    }
-                    // Source: leaving an asset decreases it; borrowing from a liability increases debt
-                    long sourceDelta = source.isLiability() ? amountMinorUnits : -amountMinorUnits;
-                    // Target: arriving into an asset increases it; paying down a liability reduces debt
-                    long targetDelta = target.isLiability() ? -amountMinorUnits : amountMinorUnits;
-
-                    accountDao.adjustBalanceSync(source.id, sourceDelta);
-                    accountDao.adjustBalanceSync(target.id, targetDelta);
-                }
-            }
-
-            transactionDao.insert(new TransactionEntity(
+            TransactionEntity tx = new TransactionEntity(
                     type, amountMinorUnits, accountId, toAccountId, category, note, occurredAtEpochMs
-            ));
+            );
+            applyBalanceEffectSync(tx);
+            transactionDao.insert(tx);
+        }));
+    }
+
+    public void updateTransaction(@NonNull TransactionEntity oldTx, @NonNull TransactionEntity newTx) {
+        if (newTx.amountMinorUnits <= 0) {
+            throw new IllegalArgumentException("Amount must be positive");
+        }
+        AppDatabase.WRITE_EXECUTOR.execute(() -> db.runInTransaction(() -> {
+            reverseBalanceEffectSync(oldTx);
+            applyBalanceEffectSync(newTx);
+            newTx.id = oldTx.id;
+            transactionDao.update(newTx);
         }));
     }
 
     public void deleteTransaction(@NonNull TransactionEntity tx) {
         AppDatabase.WRITE_EXECUTOR.execute(() -> db.runInTransaction(() -> {
-            AccountEntity source = accountDao.findByIdSync(tx.accountId);
-            if (source != null) {
-                switch (tx.type) {
-                    case EXPENSE -> accountDao.adjustBalanceSync(
-                            source.id, source.isLiability() ? -tx.amountMinorUnits : tx.amountMinorUnits
-                    );
-                    case INCOME -> accountDao.adjustBalanceSync(
-                            source.id, source.isLiability() ? tx.amountMinorUnits : -tx.amountMinorUnits
-                    );
-                    case TRANSFER -> {
-                        accountDao.adjustBalanceSync(
-                                source.id, source.isLiability() ? -tx.amountMinorUnits : tx.amountMinorUnits
-                        );
-                        if (tx.toAccountId != null) {
-                            AccountEntity target = accountDao.findByIdSync(tx.toAccountId);
-                            if (target != null) {
-                                accountDao.adjustBalanceSync(
-                                        target.id, target.isLiability() ? tx.amountMinorUnits : -tx.amountMinorUnits
-                                );
-                            }
-                        }
-                    }
-                }
-            }
+            reverseBalanceEffectSync(tx);
             transactionDao.delete(tx);
         }));
     }
 
+    private void applyBalanceEffectSync(@NonNull TransactionEntity tx) {
+        AccountEntity source = accountDao.findByIdSync(tx.accountId);
+        if (source == null) {
+            throw new IllegalStateException("Source account not found");
+        }
+        switch (tx.type) {
+            case EXPENSE -> accountDao.adjustBalanceSync(
+                    source.id, source.isLiability() ? tx.amountMinorUnits : -tx.amountMinorUnits
+            );
+            case INCOME -> accountDao.adjustBalanceSync(
+                    source.id, source.isLiability() ? -tx.amountMinorUnits : tx.amountMinorUnits
+            );
+            case TRANSFER -> {
+                if (tx.toAccountId == null || tx.toAccountId == tx.accountId) {
+                    throw new IllegalArgumentException("Transfer requires a distinct destination account");
+                }
+                AccountEntity target = accountDao.findByIdSync(tx.toAccountId);
+                if (target == null) {
+                    throw new IllegalStateException("Destination account not found");
+                }
+                accountDao.adjustBalanceSync(
+                        source.id, source.isLiability() ? tx.amountMinorUnits : -tx.amountMinorUnits
+                );
+                accountDao.adjustBalanceSync(
+                        target.id, target.isLiability() ? -tx.amountMinorUnits : tx.amountMinorUnits
+                );
+            }
+        }
+    }
+
+    private void reverseBalanceEffectSync(@NonNull TransactionEntity tx) {
+        AccountEntity source = accountDao.findByIdSync(tx.accountId);
+        if (source == null) {
+            return;
+        }
+        switch (tx.type) {
+            case EXPENSE -> accountDao.adjustBalanceSync(
+                    source.id, source.isLiability() ? -tx.amountMinorUnits : tx.amountMinorUnits
+            );
+            case INCOME -> accountDao.adjustBalanceSync(
+                    source.id, source.isLiability() ? tx.amountMinorUnits : -tx.amountMinorUnits
+            );
+            case TRANSFER -> {
+                accountDao.adjustBalanceSync(
+                        source.id, source.isLiability() ? -tx.amountMinorUnits : tx.amountMinorUnits
+                );
+                if (tx.toAccountId != null) {
+                    AccountEntity target = accountDao.findByIdSync(tx.toAccountId);
+                    if (target != null) {
+                        accountDao.adjustBalanceSync(
+                                target.id, target.isLiability() ? tx.amountMinorUnits : -tx.amountMinorUnits
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     public void addLoanOrReceivable(@NonNull LoanReceivableEntity entity) {
         AppDatabase.WRITE_EXECUTOR.execute(() -> loanDao.insert(entity));
+    }
+
+    public void updateLoanOrReceivable(@NonNull LoanReceivableEntity entity) {
+        AppDatabase.WRITE_EXECUTOR.execute(() -> loanDao.update(entity));
+    }
+
+    public void deleteLoanOrReceivable(@NonNull LoanReceivableEntity entity) {
+        AppDatabase.WRITE_EXECUTOR.execute(() -> loanDao.delete(entity));
+    }
+
+    public void clearAllData() {
+        AppDatabase.WRITE_EXECUTOR.execute(() -> db.runInTransaction(() -> {
+            transactionDao.deleteAllSync();
+            loanDao.deleteAllSync();
+            accountDao.deleteAllSync();
+        }));
+    }
+
+    public void resetDemoData() {
+        AppDatabase.WRITE_EXECUTOR.execute(() -> db.runInTransaction(() -> {
+            transactionDao.deleteAllSync();
+            loanDao.deleteAllSync();
+            accountDao.deleteAllSync();
+            AppDatabase.seedDemoDataSync(db);
+        }));
     }
 
     public void recordDebtRepayment(long loanId, long paymentMinorUnits, long settlementAccountId, @NonNull String note) {

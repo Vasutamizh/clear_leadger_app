@@ -102,6 +102,14 @@ public class MainViewModel extends AndroidViewModel {
         repository.addAccount(account);
     }
 
+    public void updateAccount(@NonNull AccountEntity account) {
+        repository.updateAccount(account);
+    }
+
+    public void deleteAccount(@NonNull AccountEntity account) {
+        repository.deleteAccount(account);
+    }
+
     public void recordTransaction(
             @NonNull TransactionType type,
             long amountMinorUnits,
@@ -115,6 +123,10 @@ public class MainViewModel extends AndroidViewModel {
         );
     }
 
+    public void updateTransaction(@NonNull TransactionEntity oldTx, @NonNull TransactionEntity newTx) {
+        repository.updateTransaction(oldTx, newTx);
+    }
+
     public void deleteTransaction(@NonNull TransactionEntity tx) {
         repository.deleteTransaction(tx);
     }
@@ -123,7 +135,23 @@ public class MainViewModel extends AndroidViewModel {
         repository.addLoanOrReceivable(entity);
     }
 
+    public void updateLoanOrReceivable(@NonNull LoanReceivableEntity entity) {
+        repository.updateLoanOrReceivable(entity);
+    }
+
+    public void deleteLoanOrReceivable(@NonNull LoanReceivableEntity entity) {
+        repository.deleteLoanOrReceivable(entity);
+    }
+
     public void recordDebtRepayment(long loanId, long paymentMinorUnits, long accountId, @NonNull String note) {
         repository.recordDebtRepayment(loanId, paymentMinorUnits, accountId, note);
+    }
+
+    public void clearAllData() {
+        repository.clearAllData();
+    }
+
+    public void resetDemoData() {
+        repository.resetDemoData();
     }
 }

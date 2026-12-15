@@ -29,6 +29,13 @@
     <string name="action_record_payment">Registrar Pago</string>
     <string name="action_save">Guardar</string>
     <string name="action_cancel">Cancelar</string>
+    <string name="action_edit">Editar</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_edit_entry">Editar Registro</string>
+    <string name="action_edit_account">Editar Cuenta</string>
+    <string name="action_edit_loan">Editar Préstamo</string>
+    <string name="action_clear_data">Borrar Todos los Datos</string>
+    <string name="action_reset_demo">Restaurar Datos de Ejemplo</string>
     <string name="action_export_csv">Exportar CSV</string>
     <string name="action_import_csv">Importar CSV</string>
     <string name="action_export_json">Exportar Respaldo JSON</string>
@@ -45,6 +52,11 @@
     <string name="section_language">Idioma (i18n)</string>
     <string name="section_currency">Moneda</string>
     <string name="section_data_exchange">Importar y Exportar</string>
+    <string name="section_data_management">Gestión de Datos</string>
+    <string name="confirm_clear_data">¿Eliminar todas las cuentas, movimientos y préstamos?</string>
+    <string name="msg_data_cleared">Datos borrados</string>
+    <string name="msg_demo_restored">Datos de ejemplo restaurados</string>
+    <string name="msg_need_account">Crea primero una cuenta</string>
     <string name="msg_export_success">Exportación completada</string>
     <string name="msg_import_success">Se importaron %1$d movimientos</string>
     <string name="msg_backup_restored">Restauradas %1$d cuentas y %2$d transacciones</string>

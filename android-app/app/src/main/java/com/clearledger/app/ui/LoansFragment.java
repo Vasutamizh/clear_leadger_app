@@ -44,7 +44,11 @@ public class LoansFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         viewModel = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
-        adapter = new LoanAdapter(this::promptRepaymentDialog);
+        adapter = new LoanAdapter(this::promptRepaymentDialog, loan -> {
+            if (getActivity() instanceof MainActivity act) {
+                act.openLoanDialog(loan);
+            }
+        });
         binding.rvItems.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvItems.setAdapter(adapter);
 

@@ -23,6 +23,13 @@ public final class CurrencyFormatter {
         return nf.format(minorUnits / divisor);
     }
 
+    @NonNull
+    public static String formatPlainMajorUnits(long minorUnits, @NonNull String currencyCode) {
+        int fractionDigits = Math.max(0, Currency.getInstance(currencyCode).getDefaultFractionDigits());
+        double divisor = Math.pow(10, fractionDigits);
+        return String.format(Locale.US, "%." + fractionDigits + "f", minorUnits / divisor);
+    }
+
     public static long parseMajorToMinorUnits(@NonNull String rawAmount, @NonNull String currencyCode) {
         String sanitized = rawAmount.trim().replace(",", "");
         double major = Double.parseDouble(sanitized);

@@ -41,7 +41,15 @@ export interface TranslationBundle {
   recordPayment: string;
   save: string;
   cancel: string;
+  editLabel: string;
   deleteLabel: string;
+  editEntry: string;
+  editAccount: string;
+  editLoan: string;
+  clearAllData: string;
+  resetDemoData: string;
+  emptyAccounts: string;
+  needAccountMsg: string;
   searchPlaceholder: string;
   amountLabel: string;
   accountLabel: string;
@@ -119,7 +127,15 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationBundle> = {
     recordPayment: 'Record Payment',
     save: 'Save',
     cancel: 'Cancel',
+    editLabel: 'Edit',
     deleteLabel: 'Delete',
+    editEntry: 'Edit Entry',
+    editAccount: 'Edit Account',
+    editLoan: 'Edit Loan / Receivable',
+    clearAllData: 'Clear All',
+    resetDemoData: 'Load Sample',
+    emptyAccounts: 'No accounts yet. Add an asset or liability account to start recording entries.',
+    needAccountMsg: 'Create an account first before logging a transaction.',
     searchPlaceholder: 'Search category, note, or account...',
     amountLabel: 'Amount',
     accountLabel: 'Account',
@@ -187,7 +203,15 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationBundle> = {
     recordPayment: 'Registrar Pago',
     save: 'Guardar',
     cancel: 'Cancelar',
+    editLabel: 'Editar',
     deleteLabel: 'Eliminar',
+    editEntry: 'Editar Registro',
+    editAccount: 'Editar Cuenta',
+    editLoan: 'Editar Préstamo',
+    clearAllData: 'Borrar Todo',
+    resetDemoData: 'Cargar Ejemplo',
+    emptyAccounts: 'Sin cuentas aún. Crea una cuenta de activo o pasivo para comenzar.',
+    needAccountMsg: 'Crea una cuenta primero antes de registrar un movimiento.',
     searchPlaceholder: 'Buscar categoría, nota o cuenta...',
     amountLabel: 'Monto',
     accountLabel: 'Cuenta',
@@ -255,7 +279,15 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationBundle> = {
     recordPayment: 'கட்டணம் பதிவு',
     save: 'சேமி',
     cancel: 'ரத்து',
+    editLabel: 'திருத்து',
     deleteLabel: 'நீக்கு',
+    editEntry: 'பதிவைத் திருத்து',
+    editAccount: 'கணக்கைத் திருத்து',
+    editLoan: 'கடனைத் திருத்து',
+    clearAllData: 'அனைத்தையும் அழி',
+    resetDemoData: 'மாதிரி தரவு',
+    emptyAccounts: 'கணக்குகள் எதுவும் இல்லை. பதிவுகளைத் தொடங்க ஒரு கணக்கைச் சேர்க்கவும்.',
+    needAccountMsg: 'முதலில் ஒரு கணக்கை உருவாக்கவும்.',
     searchPlaceholder: 'வகை, குறிப்பு அல்லது கணக்கைத் தேடு...',
     amountLabel: 'தொகை',
     accountLabel: 'கணக்கு',
@@ -323,7 +355,15 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationBundle> = {
     recordPayment: 'भुगतान दर्ज करें',
     save: 'सहेजें',
     cancel: 'रद्द करें',
+    editLabel: 'संपादित करें',
     deleteLabel: 'हटाएं',
+    editEntry: 'प्रविष्टि संपादित करें',
+    editAccount: 'खाता संपादित करें',
+    editLoan: 'ऋण संपादित करें',
+    clearAllData: 'सब हटाएं',
+    resetDemoData: 'नमूना लोड करें',
+    emptyAccounts: 'अभी कोई खाता नहीं है। प्रविष्टियां दर्ज करने के लिए एक खाता जोड़ें।',
+    needAccountMsg: 'लेन-देन दर्ज करने से पहले एक खाता बनाएं।',
     searchPlaceholder: 'श्रेणी, टिप्पणी या खाता खोजें...',
     amountLabel: 'राशि',
     accountLabel: 'खाता',
@@ -391,7 +431,15 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationBundle> = {
     recordPayment: 'Enregistrer un paiement',
     save: 'Enregistrer',
     cancel: 'Annuler',
+    editLabel: 'Modifier',
     deleteLabel: 'Supprimer',
+    editEntry: 'Modifier l’écriture',
+    editAccount: 'Modifier le compte',
+    editLoan: 'Modifier le prêt',
+    clearAllData: 'Tout effacer',
+    resetDemoData: 'Données d’exemple',
+    emptyAccounts: 'Aucun compte. Ajoutez un actif ou un passif pour commencer.',
+    needAccountMsg: 'Créez d’abord un compte avant d’enregistrer une écriture.',
     searchPlaceholder: 'Rechercher catégorie, note ou compte...',
     amountLabel: 'Montant',
     accountLabel: 'Compte',

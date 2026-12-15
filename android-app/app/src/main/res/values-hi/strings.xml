@@ -29,6 +29,13 @@
     <string name="action_record_payment">भुगतान दर्ज करें</string>
     <string name="action_save">सहेजें</string>
     <string name="action_cancel">रद्द करें</string>
+    <string name="action_edit">संपादित करें</string>
+    <string name="action_delete">हटाएं</string>
+    <string name="action_edit_entry">प्रविष्टि संपादित करें</string>
+    <string name="action_edit_account">खाता संपादित करें</string>
+    <string name="action_edit_loan">ऋण संपादित करें</string>
+    <string name="action_clear_data">सभी डेटा हटाएं</string>
+    <string name="action_reset_demo">नमूना डेटा पुनर्स्थापित करें</string>
     <string name="action_export_csv">CSV निर्यात करें</string>
     <string name="action_import_csv">CSV आयात करें</string>
     <string name="action_export_json">JSON बैकअप निर्यात</string>
@@ -45,6 +52,11 @@
     <string name="section_language">भाषा</string>
     <string name="section_currency">मुद्रा</string>
     <string name="section_data_exchange">आयात और निर्यात</string>
+    <string name="section_data_management">डेटा प्रबंधन</string>
+    <string name="confirm_clear_data">सभी खाते, लेन-देन और ऋण हटाएं?</string>
+    <string name="msg_data_cleared">सभी डेटा हटा दिया गया</string>
+    <string name="msg_demo_restored">नमूना डेटा पुनर्स्थापित हो गया</string>
+    <string name="msg_need_account">पहले कम से कम एक खाता बनाएं</string>
     <string name="msg_export_success">निर्यात सफल रहा</string>
     <string name="msg_import_success">%1$d लेन-देन आयात किए गए</string>
     <string name="msg_backup_restored">%1$d खाते पुनर्स्थापित हुए</string>

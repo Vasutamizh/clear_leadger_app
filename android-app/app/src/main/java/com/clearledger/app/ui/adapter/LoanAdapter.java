@@ -26,12 +26,21 @@ public class LoanAdapter extends RecyclerView.Adapter<LoanAdapter.ViewHolder> {
         void onRecordPayment(@NonNull LoanReceivableEntity item);
     }
 
+    public interface OnLoanClickListener {
+        void onLoanClick(@NonNull LoanReceivableEntity item);
+    }
+
     private final List<LoanReceivableEntity> items = new ArrayList<>();
     private final OnRecordPaymentListener listener;
+    private final OnLoanClickListener clickListener;
     private String currencyCode = BuildConfig.DEFAULT_CURRENCY;
 
-    public LoanAdapter(@NonNull OnRecordPaymentListener listener) {
+    public LoanAdapter(
+            @NonNull OnRecordPaymentListener listener,
+            @NonNull OnLoanClickListener clickListener
+    ) {
         this.listener = listener;
+        this.clickListener = clickListener;
     }
 
     public void submitData(@NonNull List<LoanReceivableEntity> list, @NonNull String currencyCode) {
@@ -84,6 +93,7 @@ public class LoanAdapter extends RecyclerView.Adapter<LoanAdapter.ViewHolder> {
         boolean settled = item.status == DebtStatus.SETTLED || item.remainingMinorUnits <= 0;
         holder.binding.btnRecordPayment.setVisibility(settled ? View.GONE : View.VISIBLE);
         holder.binding.btnRecordPayment.setOnClickListener(v -> listener.onRecordPayment(item));
+        holder.itemView.setOnClickListener(v -> clickListener.onLoanClick(item));
     }
 
     @Override

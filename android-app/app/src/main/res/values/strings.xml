@@ -29,6 +29,13 @@
     <string name="action_record_payment">Record Payment</string>
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_edit_entry">Edit Entry</string>
+    <string name="action_edit_account">Edit Account</string>
+    <string name="action_edit_loan">Edit Loan / Receivable</string>
+    <string name="action_clear_data">Clear All Data</string>
+    <string name="action_reset_demo">Restore Sample Data</string>
     <string name="action_export_csv">Export Transactions CSV</string>
     <string name="action_import_csv">Import Transactions CSV</string>
     <string name="action_export_json">Export Full JSON Backup</string>
@@ -45,6 +52,11 @@
     <string name="section_language">Language (i18n)</string>
     <string name="section_currency">Display Currency</string>
     <string name="section_data_exchange">Import &amp; Export</string>
+    <string name="section_data_management">Data Management</string>
+    <string name="confirm_clear_data">Remove all accounts, transactions, and loans? You can start fresh or re-import anytime.</string>
+    <string name="msg_data_cleared">All ledger data cleared</string>
+    <string name="msg_demo_restored">Sample data restored</string>
+    <string name="msg_need_account">Create at least one account first</string>
     <string name="msg_export_success">Export completed successfully</string>
     <string name="msg_import_success">Imported %1$d transactions</string>
     <string name="msg_backup_restored">Restored %1$d accounts and %2$d transactions</string>

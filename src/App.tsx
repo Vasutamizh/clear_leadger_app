@@ -5,7 +5,9 @@ import {
   ArrowUpRight,
   Download,
   Monitor,
+  Pencil,
   Plus,
+  RotateCcw,
   Search,
   Smartphone,
   Trash2,
@@ -153,15 +155,29 @@ export default function App() {
     return loans.filter((l) => l.direction === debtFilter);
   }, [loans, debtFilter]);
 
-  const handleAddTransaction = (payload: {
-    type: TransactionType;
-    amountMinorUnits: number;
-    accountId: number;
-    toAccountId: number | null;
-    category: string;
-    note: string;
-    occurredAtEpochMs: number;
-  }) => {
+  const handleSaveTransaction = (
+    payload: {
+      type: TransactionType;
+      amountMinorUnits: number;
+      accountId: number;
+      toAccountId: number | null;
+      category: string;
+      note: string;
+      occurredAtEpochMs: number;
+    },
+    existing?: LedgerTransaction
+  ) => {
+    if (existing) {
+      setAccounts((prev) =>
+        applyTransactionToAccounts(reverseTransactionFromAccounts(prev, existing), payload)
+      );
+      setTransactions((prev) =>
+        prev
+          .map((item) => (item.id === existing.id ? { id: existing.id, ...payload } : item))
+          .sort((a, b) => b.occurredAtEpochMs - a.occurredAtEpochMs)
+      );
+      return;
+    }
     const nextId = (transactions.reduce((max, item) => Math.max(max, item.id), 100) || 100) + 1;
     const newTx: LedgerTransaction = { id: nextId, ...payload };
     setAccounts((prev) => applyTransactionToAccounts(prev, payload));
@@ -173,12 +189,32 @@ export default function App() {
     setTransactions((prev) => prev.filter((item) => item.id !== tx.id));
   };
 
-  const handleAddAccount = (payload: {
-    name: string;
-    type: AccountType;
-    institution: string;
-    balanceMinorUnits: number;
-  }) => {
+  const handleSaveAccount = (
+    payload: {
+      name: string;
+      type: AccountType;
+      institution: string;
+      balanceMinorUnits: number;
+    },
+    existing?: Account
+  ) => {
+    if (existing) {
+      setAccounts((prev) =>
+        prev.map((acc) =>
+          acc.id === existing.id
+            ? {
+                ...acc,
+                name: payload.name,
+                type: payload.type,
+                institution: payload.institution,
+                balanceMinorUnits: payload.balanceMinorUnits,
+                currencyCode: currency,
+              }
+            : acc
+        )
+      );
+      return;
+    }
     const nextId = (accounts.reduce((max, item) => Math.max(max, item.id), 0) || 0) + 1;
     setAccounts((prev) => [
       ...prev,
@@ -194,15 +230,58 @@ export default function App() {
     ]);
   };
 
-  const handleAddLoan = (payload: {
-    direction: DebtDirection;
-    counterpartyName: string;
-    principalMinorUnits: number;
-    interestRateBps: number;
-    dueAtEpochMs: number;
-    linkedAccountId: number;
-    note: string;
-  }) => {
+  const handleDeleteAccount = (account: Account) => {
+    setAccounts((prev) => prev.filter((acc) => acc.id !== account.id));
+    setTransactions((prev) =>
+      prev.filter((tx) => tx.accountId !== account.id && tx.toAccountId !== account.id)
+    );
+  };
+
+  const handleSaveLoan = (
+    payload: {
+      direction: DebtDirection;
+      counterpartyName: string;
+      principalMinorUnits: number;
+      interestRateBps: number;
+      dueAtEpochMs: number;
+      linkedAccountId: number;
+      note: string;
+    },
+    existing?: LoanReceivable
+  ) => {
+    if (existing) {
+      const paidSoFar = Math.max(0, existing.principalMinorUnits - existing.remainingMinorUnits);
+      const remainingMinorUnits = Math.max(0, payload.principalMinorUnits - paidSoFar);
+      const status =
+        remainingMinorUnits === 0
+          ? 'SETTLED'
+          : paidSoFar > 0
+            ? 'PARTIAL'
+            : payload.dueAtEpochMs < Date.now()
+              ? 'OVERDUE'
+              : 'OPEN';
+
+      setLoans((prev) =>
+        prev.map((item) =>
+          item.id === existing.id
+            ? {
+                ...item,
+                direction: payload.direction,
+                counterpartyName: payload.counterpartyName,
+                principalMinorUnits: payload.principalMinorUnits,
+                remainingMinorUnits,
+                interestRateBps: payload.interestRateBps,
+                dueAtEpochMs: payload.dueAtEpochMs,
+                linkedAccountId: payload.linkedAccountId,
+                status,
+                note: payload.note,
+              }
+            : item
+        )
+      );
+      return;
+    }
+
     const nextId = (loans.reduce((max, item) => Math.max(max, item.id), 200) || 200) + 1;
     setLoans((prev) => [
       {
@@ -214,12 +293,41 @@ export default function App() {
         interestRateBps: payload.interestRateBps,
         dueAtEpochMs: payload.dueAtEpochMs,
         linkedAccountId: payload.linkedAccountId,
-        status: 'OPEN',
+        status: payload.dueAtEpochMs < Date.now() ? 'OVERDUE' : 'OPEN',
         note: payload.note,
         createdAtEpochMs: Date.now(),
       },
       ...prev,
     ]);
+  };
+
+  const handleDeleteLoan = (loan: LoanReceivable) => {
+    setLoans((prev) => prev.filter((item) => item.id !== loan.id));
+  };
+
+  const handleClearAllData = () => {
+    setAccounts([]);
+    setTransactions([]);
+    setLoans([]);
+    setExchangeFeedback(null);
+  };
+
+  const handleResetDemoData = () => {
+    const seed = createInitialLedgerState();
+    setAccounts(seed.accounts);
+    setTransactions(seed.transactions);
+    setLoans(seed.loans);
+    setExchangeFeedback(null);
+  };
+
+  const openTransactionCreateModal = () => {
+    if (accounts.length === 0) {
+      setExchangeFeedback(t.needAccountMsg);
+      setModalMode({ kind: 'account' });
+      return;
+    }
+    setExchangeFeedback(null);
+    setModalMode({ kind: 'transaction' });
   };
 
   const handleRecordRepayment = (payload: {
@@ -246,7 +354,7 @@ export default function App() {
     );
 
     const txType: TransactionType = target.direction === 'RECEIVABLE' ? 'INCOME' : 'EXPENSE';
-    handleAddTransaction({
+    handleSaveTransaction({
       type: txType,
       amountMinorUnits: applied,
       accountId: payload.accountId,
@@ -367,15 +475,15 @@ export default function App() {
           <div className="shrink-0">
             <button
               type="button"
-              onClick={() =>
-                setModalMode(
-                  activeTab === 'accounts'
-                    ? { kind: 'account' }
-                    : activeTab === 'loans'
-                      ? { kind: 'loan' }
-                      : { kind: 'transaction' }
-                )
-              }
+              onClick={() => {
+                if (activeTab === 'accounts') {
+                  setModalMode({ kind: 'account' });
+                } else if (activeTab === 'loans') {
+                  setModalMode({ kind: 'loan' });
+                } else {
+                  openTransactionCreateModal();
+                }
+              }}
               className="inline-flex items-center gap-2 py-2 px-4 rounded-lg bg-[#0F4C5C] text-white text-sm font-medium hover:bg-[#0B3945] transition-colors whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
@@ -503,6 +611,24 @@ export default function App() {
               <span>{t.exportJson}</span>
             </button>
 
+            <button
+              type="button"
+              onClick={handleResetDemoData}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>{t.resetDemoData}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleClearAllData}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-medium text-red-600 hover:bg-red-50 transition-colors whitespace-nowrap"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{t.clearAllData}</span>
+            </button>
+
             {activeTab !== 'android' && (
               <button
                 type="button"
@@ -531,7 +657,18 @@ export default function App() {
             currency={currency}
             locale={locale}
             t={t}
-            onAddEntry={() => setModalMode({ kind: 'transaction' })}
+            onAddEntry={(phoneTab) => {
+              if (phoneTab === 'accounts') {
+                setModalMode({ kind: 'account' });
+              } else if (phoneTab === 'loans') {
+                setModalMode({ kind: 'loan' });
+              } else {
+                openTransactionCreateModal();
+              }
+            }}
+            onEditTransaction={(tx) => setModalMode({ kind: 'transaction', existing: tx })}
+            onEditAccount={(acc) => setModalMode({ kind: 'account', existing: acc })}
+            onEditLoan={(loan) => setModalMode({ kind: 'loan', existing: loan })}
             onRecordPayment={(loan) => setModalMode({ kind: 'repayment', loan })}
           />
         ) : (
@@ -621,30 +758,36 @@ export default function App() {
                         </button>
                       </div>
                       <div className="divide-y divide-slate-100">
-                        {accounts.map((acc) => {
-                          const liab = isLiabilityType(acc.type);
-                          return (
-                            <div
-                              key={acc.id}
-                              className="px-6 py-3.5 flex items-center justify-between gap-4"
-                            >
-                              <div className="min-w-0">
-                                <p className="text-sm font-medium text-slate-900 truncate">{acc.name}</p>
-                                <p className="text-xs text-slate-500 truncate">
-                                  {liab ? t.liabilitiesSection : t.assetsSection}
-                                  {acc.institution ? ` · ${acc.institution}` : ''}
-                                </p>
-                              </div>
-                              <span
-                                className={`text-sm font-mono tabular-nums font-semibold shrink-0 ${
-                                  liab ? 'text-red-600' : 'text-emerald-700'
-                                }`}
+                        {accounts.length === 0 ? (
+                          <div className="px-6 py-6 text-xs text-slate-500">{t.emptyAccounts}</div>
+                        ) : (
+                          accounts.map((acc) => {
+                            const liab = isLiabilityType(acc.type);
+                            return (
+                              <button
+                                key={acc.id}
+                                type="button"
+                                onClick={() => setModalMode({ kind: 'account', existing: acc })}
+                                className="w-full text-left px-6 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
                               >
-                                {formatMoney(acc.balanceMinorUnits, currency, locale)}
-                              </span>
-                            </div>
-                          );
-                        })}
+                                <div className="min-w-0">
+                                  <p className="text-sm font-medium text-slate-900 truncate">{acc.name}</p>
+                                  <p className="text-xs text-slate-500 truncate">
+                                    {liab ? t.liabilitiesSection : t.assetsSection}
+                                    {acc.institution ? ` · ${acc.institution}` : ''}
+                                  </p>
+                                </div>
+                                <span
+                                  className={`text-sm font-mono tabular-nums font-semibold shrink-0 ${
+                                    liab ? 'text-red-600' : 'text-emerald-700'
+                                  }`}
+                                >
+                                  {formatMoney(acc.balanceMinorUnits, currency, locale)}
+                                </span>
+                              </button>
+                            );
+                          })
+                        )}
                       </div>
                     </div>
                   </div>
@@ -661,56 +804,77 @@ export default function App() {
                       </button>
                     </div>
                     <div className="divide-y divide-slate-100">
-                      {transactions.slice(0, appConfig.recentTxLimit).map((tx) => {
-                        const fromAcc = accountById.get(tx.accountId)?.name ?? '';
-                        const toAcc = tx.toAccountId
-                          ? accountById.get(tx.toAccountId)?.name ?? ''
-                          : '';
-                        return (
-                          <div
-                            key={tx.id}
-                            className="px-6 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
-                          >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <span className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 text-slate-700">
-                                {tx.type === 'INCOME' ? (
-                                  <ArrowDownLeft className="w-4 h-4 text-emerald-700" />
-                                ) : tx.type === 'EXPENSE' ? (
-                                  <ArrowUpRight className="w-4 h-4 text-red-600" />
-                                ) : (
-                                  <ArrowLeftRight className="w-4 h-4 text-sky-700" />
-                                )}
-                              </span>
-                              <div className="min-w-0">
-                                <p className="text-sm font-medium text-slate-900 truncate">
-                                  {tx.category}
-                                </p>
-                                <p className="text-xs text-slate-500 truncate">
-                                  {tx.type === 'INCOME'
-                                    ? t.income
-                                    : tx.type === 'EXPENSE'
-                                      ? t.expense
-                                      : t.transfer}{' '}
-                                  · {tx.type === 'TRANSFER' ? `${fromAcc} → ${toAcc}` : fromAcc} ·{' '}
-                                  {formatDate(tx.occurredAtEpochMs, locale)}
-                                </p>
+                      {transactions.length === 0 ? (
+                        <div className="px-6 py-8 text-center text-xs text-slate-500">
+                          {t.emptyTransactions}
+                        </div>
+                      ) : (
+                        transactions.slice(0, appConfig.recentTxLimit).map((tx) => {
+                          const fromAcc = accountById.get(tx.accountId)?.name ?? '';
+                          const toAcc = tx.toAccountId
+                            ? accountById.get(tx.toAccountId)?.name ?? ''
+                            : '';
+                          return (
+                            <div
+                              key={tx.id}
+                              className="px-6 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => setModalMode({ kind: 'transaction', existing: tx })}
+                                className="flex items-center gap-3 min-w-0 flex-1 text-left"
+                              >
+                                <span className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 text-slate-700">
+                                  {tx.type === 'INCOME' ? (
+                                    <ArrowDownLeft className="w-4 h-4 text-emerald-700" />
+                                  ) : tx.type === 'EXPENSE' ? (
+                                    <ArrowUpRight className="w-4 h-4 text-red-600" />
+                                  ) : (
+                                    <ArrowLeftRight className="w-4 h-4 text-sky-700" />
+                                  )}
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="text-sm font-medium text-slate-900 truncate">
+                                    {tx.category}
+                                  </p>
+                                  <p className="text-xs text-slate-500 truncate">
+                                    {tx.type === 'INCOME'
+                                      ? t.income
+                                      : tx.type === 'EXPENSE'
+                                        ? t.expense
+                                        : t.transfer}{' '}
+                                    · {tx.type === 'TRANSFER' ? `${fromAcc} → ${toAcc}` : fromAcc} ·{' '}
+                                    {formatDate(tx.occurredAtEpochMs, locale)}
+                                  </p>
+                                </div>
+                              </button>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span
+                                  className={`text-sm font-mono tabular-nums font-semibold ${
+                                    tx.type === 'INCOME'
+                                      ? 'text-emerald-700'
+                                      : tx.type === 'EXPENSE'
+                                        ? 'text-red-600'
+                                        : 'text-sky-700'
+                                  }`}
+                                >
+                                  {tx.type === 'INCOME' ? '+' : tx.type === 'EXPENSE' ? '-' : ''}
+                                  {formatMoney(tx.amountMinorUnits, currency, locale)}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setModalMode({ kind: 'transaction', existing: tx })}
+                                  title={t.editLabel}
+                                  aria-label={t.editLabel}
+                                  className="p-1.5 rounded-md text-slate-400 hover:text-[#0F4C5C] hover:bg-slate-100 transition-colors"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
                               </div>
                             </div>
-                            <span
-                              className={`text-sm font-mono tabular-nums font-semibold shrink-0 ${
-                                tx.type === 'INCOME'
-                                  ? 'text-emerald-700'
-                                  : tx.type === 'EXPENSE'
-                                    ? 'text-red-600'
-                                    : 'text-sky-700'
-                              }`}
-                            >
-                              {tx.type === 'INCOME' ? '+' : tx.type === 'EXPENSE' ? '-' : ''}
-                              {formatMoney(tx.amountMinorUnits, currency, locale)}
-                            </span>
-                          </div>
-                        );
-                      })}
+                          );
+                        })
+                      )}
                     </div>
                   </div>
                 </section>
@@ -761,7 +925,7 @@ export default function App() {
                       <p className="text-sm text-slate-600">{t.emptyTransactions}</p>
                       <button
                         type="button"
-                        onClick={() => setModalMode({ kind: 'transaction' })}
+                        onClick={openTransactionCreateModal}
                         className="py-2 px-4 rounded-lg bg-[#0F4C5C] text-white text-sm font-medium hover:bg-[#0B3945]"
                       >
                         {t.newEntry}
@@ -777,7 +941,7 @@ export default function App() {
                             <th className="py-3 px-4">{t.accountLabel}</th>
                             <th className="py-3 px-4">{t.noteLabel}</th>
                             <th className="py-3 px-4 text-right">{t.amountLabel}</th>
-                            <th className="py-3 px-4 w-12" />
+                            <th className="py-3 px-4 w-24 text-right" />
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 text-sm">
@@ -820,7 +984,16 @@ export default function App() {
                                   {tx.type === 'INCOME' ? '+' : tx.type === 'EXPENSE' ? '-' : ''}
                                   {formatMoney(tx.amountMinorUnits, currency, locale)}
                                 </td>
-                                <td className="py-3 px-2 text-right">
+                                <td className="py-3 px-2 text-right whitespace-nowrap">
+                                  <button
+                                    type="button"
+                                    onClick={() => setModalMode({ kind: 'transaction', existing: tx })}
+                                    title={t.editLabel}
+                                    aria-label={t.editLabel}
+                                    className="p-2 rounded-md text-slate-400 hover:text-[#0F4C5C] hover:bg-slate-100 transition-colors"
+                                  >
+                                    <Pencil className="w-4 h-4" />
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteTransaction(tx)}
@@ -879,20 +1052,46 @@ export default function App() {
                       </span>
                     </div>
                     <div className="divide-y divide-slate-100">
-                      {assetAccounts.map((acc) => (
-                        <div key={acc.id} className="px-6 py-4 flex items-center justify-between gap-4">
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-slate-900">{acc.name}</p>
-                            <p className="text-xs text-slate-500 mt-0.5">
-                              {acc.type.replace('ASSET_', '')}
-                              {acc.institution ? ` · ${acc.institution}` : ''}
-                            </p>
-                          </div>
-                          <span className="text-base font-mono tabular-nums font-semibold text-emerald-700">
-                            {formatMoney(acc.balanceMinorUnits, currency, locale)}
-                          </span>
+                      {assetAccounts.length === 0 ? (
+                        <div className="px-6 py-8 text-center text-xs text-slate-500">
+                          {t.emptyAccounts}
                         </div>
-                      ))}
+                      ) : (
+                        assetAccounts.map((acc) => (
+                          <div key={acc.id} className="px-6 py-4 flex items-center justify-between gap-4">
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-slate-900">{acc.name}</p>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                {acc.type.replace('ASSET_', '')}
+                                {acc.institution ? ` · ${acc.institution}` : ''}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="text-base font-mono tabular-nums font-semibold text-emerald-700 mr-1">
+                                {formatMoney(acc.balanceMinorUnits, currency, locale)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setModalMode({ kind: 'account', existing: acc })}
+                                title={t.editLabel}
+                                aria-label={t.editLabel}
+                                className="p-1.5 rounded-md text-slate-400 hover:text-[#0F4C5C] hover:bg-slate-100 transition-colors"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteAccount(acc)}
+                                title={t.deleteLabel}
+                                aria-label={t.deleteLabel}
+                                className="p-1.5 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ))
+                      )}
                     </div>
                   </div>
 
@@ -906,20 +1105,46 @@ export default function App() {
                       </span>
                     </div>
                     <div className="divide-y divide-slate-100">
-                      {liabilityAccounts.map((acc) => (
-                        <div key={acc.id} className="px-6 py-4 flex items-center justify-between gap-4">
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-slate-900">{acc.name}</p>
-                            <p className="text-xs text-slate-500 mt-0.5">
-                              {acc.type.replace('LIABILITY_', '').replace('_', ' ')}
-                              {acc.institution ? ` · ${acc.institution}` : ''}
-                            </p>
-                          </div>
-                          <span className="text-base font-mono tabular-nums font-semibold text-red-600">
-                            {formatMoney(acc.balanceMinorUnits, currency, locale)}
-                          </span>
+                      {liabilityAccounts.length === 0 ? (
+                        <div className="px-6 py-8 text-center text-xs text-slate-500">
+                          {t.emptyAccounts}
                         </div>
-                      ))}
+                      ) : (
+                        liabilityAccounts.map((acc) => (
+                          <div key={acc.id} className="px-6 py-4 flex items-center justify-between gap-4">
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-slate-900">{acc.name}</p>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                {acc.type.replace('LIABILITY_', '').replace('_', ' ')}
+                                {acc.institution ? ` · ${acc.institution}` : ''}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="text-base font-mono tabular-nums font-semibold text-red-600 mr-1">
+                                {formatMoney(acc.balanceMinorUnits, currency, locale)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setModalMode({ kind: 'account', existing: acc })}
+                                title={t.editLabel}
+                                aria-label={t.editLabel}
+                                className="p-1.5 rounded-md text-slate-400 hover:text-[#0F4C5C] hover:bg-slate-100 transition-colors"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteAccount(acc)}
+                                title={t.deleteLabel}
+                                aria-label={t.deleteLabel}
+                                className="p-1.5 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ))
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1033,17 +1258,39 @@ export default function App() {
                             </div>
                           </div>
 
-                          {!settled && (
-                            <div className="pt-2 border-t border-slate-100 flex justify-end">
+                          <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => setModalMode({ kind: 'loan', existing: loan })}
+                                title={t.editLabel}
+                                aria-label={t.editLabel}
+                                className="inline-flex items-center gap-1 py-1.5 px-2.5 rounded-md text-xs font-medium text-slate-600 hover:text-[#0F4C5C] hover:bg-slate-100 transition-colors"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>{t.editLabel}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteLoan(loan)}
+                                title={t.deleteLabel}
+                                aria-label={t.deleteLabel}
+                                className="inline-flex items-center gap-1 py-1.5 px-2.5 rounded-md text-xs font-medium text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>{t.deleteLabel}</span>
+                              </button>
+                            </div>
+                            {!settled && (
                               <button
                                 type="button"
                                 onClick={() => setModalMode({ kind: 'repayment', loan })}
-                                className="py-2 px-4 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-900 transition-colors"
+                                className="py-2 px-4 rounded-lg bg-[#E6F0F2] hover:bg-[#D5E6EA] text-xs font-medium text-[#0F4C5C] transition-colors whitespace-nowrap"
                               >
                                 {t.recordPayment}
                               </button>
-                            </div>
-                          )}
+                            )}
+                          </div>
                         </div>
                       );
                     })}
@@ -1064,9 +1311,12 @@ export default function App() {
           currency={currency}
           t={t}
           onClose={() => setModalMode(null)}
-          onSubmitTransaction={handleAddTransaction}
-          onSubmitAccount={handleAddAccount}
-          onSubmitLoan={handleAddLoan}
+          onSubmitTransaction={handleSaveTransaction}
+          onDeleteTransaction={handleDeleteTransaction}
+          onSubmitAccount={handleSaveAccount}
+          onDeleteAccount={handleDeleteAccount}
+          onSubmitLoan={handleSaveLoan}
+          onDeleteLoan={handleDeleteLoan}
           onSubmitRepayment={handleRecordRepayment}
         />
       )}

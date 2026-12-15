@@ -21,9 +21,18 @@ import java.util.Map;
 
 public class TransactionAdapter extends RecyclerView.Adapter<TransactionAdapter.ViewHolder> {
 
+    public interface OnTransactionClickListener {
+        void onTransactionClick(@NonNull TransactionEntity tx);
+    }
+
     private final List<TransactionEntity> items = new ArrayList<>();
     private final Map<Long, String> accountNames = new HashMap<>();
+    private final OnTransactionClickListener clickListener;
     private String currencyCode = BuildConfig.DEFAULT_CURRENCY;
+
+    public TransactionAdapter(@NonNull OnTransactionClickListener clickListener) {
+        this.clickListener = clickListener;
+    }
 
     public void submitData(
             @NonNull List<TransactionEntity> transactions,
@@ -90,6 +99,7 @@ public class TransactionAdapter extends RecyclerView.Adapter<TransactionAdapter.
         holder.binding.tvSubtitle.setText(subtitle + " · " + dateStr + (tx.note.isBlank() ? "" : " · " + tx.note));
         holder.binding.tvAmount.setText(sign + CurrencyFormatter.formatMinorUnits(tx.amountMinorUnits, currencyCode));
         holder.binding.tvAmount.setTextColor(ContextCompat.getColor(ctx, colorRes));
+        holder.itemView.setOnClickListener(v -> clickListener.onTransactionClick(tx));
     }
 
     @Override

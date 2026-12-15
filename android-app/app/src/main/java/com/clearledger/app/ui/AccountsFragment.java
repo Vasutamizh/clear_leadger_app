@@ -36,7 +36,11 @@ public class AccountsFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         viewModel = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
-        adapter = new AccountAdapter();
+        adapter = new AccountAdapter(account -> {
+            if (getActivity() instanceof MainActivity act) {
+                act.openAccountDialog(account);
+            }
+        });
         binding.rvItems.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvItems.setAdapter(adapter);
 

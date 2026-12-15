@@ -67,71 +67,72 @@ public abstract class AppDatabase extends RoomDatabase {
                 if (!BuildConfig.SEED_DEMO_DATA) {
                     return;
                 }
-                WRITE_EXECUTOR.execute(() -> {
-                    AppDatabase database = getInstance(appContext);
-                    AccountDao accountDao = database.accountDao();
-                    TransactionDao txDao = database.transactionDao();
-                    LoanReceivableDao loanDao = database.loanReceivableDao();
-
-                    long now = System.currentTimeMillis();
-                    long dayMs = 86_400_000L;
-                    String defaultCurrency = BuildConfig.DEFAULT_CURRENCY;
-
-                    long checkingId = accountDao.insert(new AccountEntity(
-                            "Primary Checking", AccountType.ASSET_BANK, defaultCurrency, 485_000L, "First National Bank", now
-                    ));
-                    long cashId = accountDao.insert(new AccountEntity(
-                            "Wallet Cash", AccountType.ASSET_CASH, defaultCurrency, 32_500L, "Physical Wallet", now
-                    ));
-                    long savingsId = accountDao.insert(new AccountEntity(
-                            "High-Yield Reserve", AccountType.ASSET_INVESTMENT, defaultCurrency, 1_650_000L, "Treasury Savings", now
-                    ));
-                    long cardId = accountDao.insert(new AccountEntity(
-                            "Sapphire Credit Card", AccountType.LIABILITY_CREDIT_CARD, defaultCurrency, 94_000L, "Chase Card", now
-                    ));
-
-                    txDao.insert(new TransactionEntity(
-                            TransactionType.INCOME, 420_000L, checkingId, null, "Salary", "Monthly payroll deposit", now - 5 * dayMs
-                    ));
-                    txDao.insert(new TransactionEntity(
-                            TransactionType.EXPENSE, 12_850L, cardId, null, "Groceries", "Fresh market weekly run", now - 2 * dayMs
-                    ));
-                    txDao.insert(new TransactionEntity(
-                            TransactionType.EXPENSE, 4_200L, cashId, null, "Dining", "Lunch with client", now - dayMs
-                    ));
-                    txDao.insert(new TransactionEntity(
-                            TransactionType.TRANSFER, 60_000L, checkingId, cardId, "Card Payoff", "Monthly statement payment", now - dayMs
-                    ));
-                    txDao.insert(new TransactionEntity(
-                            TransactionType.TRANSFER, 100_000L, checkingId, savingsId, "Savings", "Automated reserve transfer", now
-                    ));
-
-                    loanDao.insert(new LoanReceivableEntity(
-                            DebtDirection.RECEIVABLE,
-                            "Arjun Mehta",
-                            150_000L,
-                            75_000L,
-                            0,
-                            now + 12 * dayMs,
-                            checkingId,
-                            DebtStatus.PARTIAL,
-                            "Shared studio equipment advance",
-                            now - 18 * dayMs
-                    ));
-                    loanDao.insert(new LoanReceivableEntity(
-                            DebtDirection.LOAN_PAYABLE,
-                            "Civic Credit Auto Loan",
-                            1_200_000L,
-                            840_000L,
-                            525,
-                            now + 24 * dayMs,
-                            checkingId,
-                            DebtStatus.PARTIAL,
-                            "36-month vehicle financing",
-                            now - 90 * dayMs
-                    ));
-                });
+                WRITE_EXECUTOR.execute(() -> seedDemoDataSync(getInstance(appContext)));
             }
         };
+    }
+
+    public static void seedDemoDataSync(@NonNull AppDatabase database) {
+        AccountDao accountDao = database.accountDao();
+        TransactionDao txDao = database.transactionDao();
+        LoanReceivableDao loanDao = database.loanReceivableDao();
+
+        long now = System.currentTimeMillis();
+        long dayMs = 86_400_000L;
+        String defaultCurrency = BuildConfig.DEFAULT_CURRENCY;
+
+        long checkingId = accountDao.insert(new AccountEntity(
+                "Primary Checking", AccountType.ASSET_BANK, defaultCurrency, 485_000L, "First National Bank", now
+        ));
+        long cashId = accountDao.insert(new AccountEntity(
+                "Wallet Cash", AccountType.ASSET_CASH, defaultCurrency, 32_500L, "Physical Wallet", now
+        ));
+        long savingsId = accountDao.insert(new AccountEntity(
+                "High-Yield Reserve", AccountType.ASSET_INVESTMENT, defaultCurrency, 1_650_000L, "Treasury Savings", now
+        ));
+        long cardId = accountDao.insert(new AccountEntity(
+                "Sapphire Credit Card", AccountType.LIABILITY_CREDIT_CARD, defaultCurrency, 94_000L, "Chase Card", now
+        ));
+
+        txDao.insert(new TransactionEntity(
+                TransactionType.INCOME, 420_000L, checkingId, null, "Salary", "Monthly payroll deposit", now - 5 * dayMs
+        ));
+        txDao.insert(new TransactionEntity(
+                TransactionType.EXPENSE, 12_850L, cardId, null, "Groceries", "Fresh market weekly run", now - 2 * dayMs
+        ));
+        txDao.insert(new TransactionEntity(
+                TransactionType.EXPENSE, 4_200L, cashId, null, "Dining", "Lunch with client", now - dayMs
+        ));
+        txDao.insert(new TransactionEntity(
+                TransactionType.TRANSFER, 60_000L, checkingId, cardId, "Card Payoff", "Monthly statement payment", now - dayMs
+        ));
+        txDao.insert(new TransactionEntity(
+                TransactionType.TRANSFER, 100_000L, checkingId, savingsId, "Savings", "Automated reserve transfer", now
+        ));
+
+        loanDao.insert(new LoanReceivableEntity(
+                DebtDirection.RECEIVABLE,
+                "Arjun Mehta",
+                150_000L,
+                75_000L,
+                0,
+                now + 12 * dayMs,
+                checkingId,
+                DebtStatus.PARTIAL,
+                "Shared studio equipment advance",
+                now - 18 * dayMs
+        ));
+        loanDao.insert(new LoanReceivableEntity(
+                DebtDirection.LOAN_PAYABLE,
+                "Civic Credit Auto Loan",
+                1_200_000L,
+                840_000L,
+                525,
+                now + 24 * dayMs,
+                checkingId,
+                DebtStatus.PARTIAL,
+                "36-month vehicle financing",
+                now - 90 * dayMs
+        ));
     }
 }

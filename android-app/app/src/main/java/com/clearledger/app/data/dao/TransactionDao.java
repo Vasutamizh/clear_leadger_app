@@ -5,6 +5,7 @@ import androidx.room.Dao;
 import androidx.room.Delete;
 import androidx.room.Insert;
 import androidx.room.Query;
+import androidx.room.Update;
 import com.clearledger.app.data.entity.TransactionEntity;
 import java.util.List;
 
@@ -19,8 +20,14 @@ public interface TransactionDao {
     @Insert
     long insert(TransactionEntity tx);
 
+    @Update
+    void update(TransactionEntity tx);
+
     @Delete
     void delete(TransactionEntity tx);
+
+    @Query("DELETE FROM transactions WHERE toAccountId = :accountId")
+    void deleteByToAccountIdSync(long accountId);
 
     @Query("DELETE FROM transactions")
     void deleteAllSync();
