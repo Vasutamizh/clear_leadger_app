@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/action_bank_sms"
+        android:icon="@android:drawable/ic_dialog_email"
+        android:title="@string/action_bank_alerts"
+        app:iconTint="@color/text_secondary"
+        app:showAsAction="always" />
+
+    <item
+        android:id="@+id/action_trash"
+        android:icon="@android:drawable/ic_menu_delete"
+        android:title="@string/action_trash"
+        app:iconTint="@color/text_secondary"
+        app:showAsAction="always" />
+
+</menu>

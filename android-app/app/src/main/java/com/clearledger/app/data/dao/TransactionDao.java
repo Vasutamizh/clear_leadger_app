@@ -26,9 +26,13 @@ public interface TransactionDao {
     @Delete
     void delete(TransactionEntity tx);
 
+    @Query("SELECT * FROM transactions WHERE accountId = :accountId OR toAccountId = :accountId ORDER BY occurredAtEpochMs DESC, id DESC")
+    List<TransactionEntity> getForAccountSync(long accountId);
+
     @Query("DELETE FROM transactions WHERE toAccountId = :accountId")
     void deleteByToAccountIdSync(long accountId);
 
     @Query("DELETE FROM transactions")
     void deleteAllSync();
 }
+

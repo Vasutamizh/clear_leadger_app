@@ -7,6 +7,7 @@ import {
   type LoanReceivable,
   type SupportedLocale,
   type TransactionType,
+  type TrashEntry,
 } from '../types/ledger';
 import { appConfig } from '../config/appConfig';
 import { LOCALE_OPTIONS } from '../i18n/translations';
@@ -42,6 +43,27 @@ export function formatDate(epochMs: number, locale: SupportedLocale): string {
     month: 'short',
     day: 'numeric',
   }).format(new Date(epochMs));
+}
+
+export function formatDateTime(epochMs: number, locale: SupportedLocale): string {
+  const bcp47 = LOCALE_OPTIONS.find((l) => l.code === locale)?.bcp47 ?? 'en-US';
+  return new Intl.DateTimeFormat(bcp47, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(epochMs));
+}
+
+export function purgeExpiredTrash(trash: TrashEntry[], nowMs: number = Date.now()): TrashEntry[] {
+  return trash.filter((item) => item.expiresAtEpochMs > nowMs);
+}
+
+export function daysLeftInTrash(expiresAtEpochMs: number, nowMs: number = Date.now()): number {
+  const diff = expiresAtEpochMs - nowMs;
+  if (diff <= 0) return 0;
+  return Math.max(1, Math.ceil(diff / 86_400_000));
 }
 
 export function parseMajorToMinor(raw: string, currency: CurrencyCode): number {
@@ -369,7 +391,8 @@ export function createInitialLedgerState(): {
 export function buildBackupJson(
   accounts: Account[],
   transactions: LedgerTransaction[],
-  loansAndReceivables: LoanReceivable[]
+  loansAndReceivables: LoanReceivable[],
+  trash: TrashEntry[] = []
 ): string {
   const payload: LedgerBackupPayload = {
     schemaVersion: appConfig.backupSchemaVersion,
@@ -377,6 +400,7 @@ export function buildBackupJson(
     accounts,
     transactions,
     loansAndReceivables,
+    trash,
   };
   return JSON.stringify(payload, null, 2);
 }

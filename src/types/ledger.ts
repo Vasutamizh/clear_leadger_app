@@ -50,14 +50,72 @@ export interface LoanReceivable {
   createdAtEpochMs: number;
 }
 
+export type TrashEntityType = 'TRANSACTION' | 'ACCOUNT' | 'LOAN';
+
+export type TrashEntry =
+  | {
+      id: string;
+      entityType: 'TRANSACTION';
+      title: string;
+      subtitle: string;
+      amountMinorUnits: number;
+      deletedAtEpochMs: number;
+      expiresAtEpochMs: number;
+      payload: LedgerTransaction;
+    }
+  | {
+      id: string;
+      entityType: 'ACCOUNT';
+      title: string;
+      subtitle: string;
+      amountMinorUnits: number;
+      deletedAtEpochMs: number;
+      expiresAtEpochMs: number;
+      payload: {
+        account: Account;
+        linkedTransactions: LedgerTransaction[];
+      };
+    }
+  | {
+      id: string;
+      entityType: 'LOAN';
+      title: string;
+      subtitle: string;
+      amountMinorUnits: number;
+      deletedAtEpochMs: number;
+      expiresAtEpochMs: number;
+      payload: LoanReceivable;
+    };
+
+export interface ParsedBankMessage {
+  id: string;
+  sender: string;
+  rawText: string;
+  bankName: string;
+  type: TransactionType;
+  amountMinorUnits: number;
+  currencyCode: CurrencyCode;
+  accountHint: string;
+  toAccountHint: string;
+  matchedAccountId: number | null;
+  matchedToAccountId: number | null;
+  counterparty: string;
+  reference: string;
+  category: string;
+  occurredAtEpochMs: number;
+  receivedAtEpochMs: number;
+}
+
 export interface LedgerBackupPayload {
   schemaVersion: number;
   exportedAtEpochMs: number;
   accounts: Account[];
   transactions: LedgerTransaction[];
   loansAndReceivables: LoanReceivable[];
+  trash?: TrashEntry[];
 }
 
 export function isLiabilityType(type: AccountType): boolean {
   return type === 'LIABILITY_CREDIT_CARD' || type === 'LIABILITY_LOAN';
 }
+

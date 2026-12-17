@@ -6,15 +6,18 @@ import androidx.room.Database;
 import androidx.room.Room;
 import androidx.room.RoomDatabase;
 import androidx.room.TypeConverters;
+import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 import com.clearledger.app.BuildConfig;
 import com.clearledger.app.data.dao.AccountDao;
 import com.clearledger.app.data.dao.LoanReceivableDao;
 import com.clearledger.app.data.dao.TransactionDao;
+import com.clearledger.app.data.dao.TrashDao;
 import com.clearledger.app.data.entity.AccountEntity;
 import com.clearledger.app.data.entity.DebtRepaymentEntity;
 import com.clearledger.app.data.entity.LoanReceivableEntity;
 import com.clearledger.app.data.entity.TransactionEntity;
+import com.clearledger.app.data.entity.TrashEntryEntity;
 import com.clearledger.app.model.AccountType;
 import com.clearledger.app.model.DebtDirection;
 import com.clearledger.app.model.DebtStatus;
@@ -27,9 +30,10 @@ import java.util.concurrent.Executors;
                 AccountEntity.class,
                 TransactionEntity.class,
                 LoanReceivableEntity.class,
-                DebtRepaymentEntity.class
+                DebtRepaymentEntity.class,
+                TrashEntryEntity.class
         },
-        version = 1,
+        version = 2,
         exportSchema = true
 )
 @TypeConverters({ Converters.class })
@@ -41,6 +45,25 @@ public abstract class AppDatabase extends RoomDatabase {
     public abstract AccountDao accountDao();
     public abstract TransactionDao transactionDao();
     public abstract LoanReceivableDao loanReceivableDao();
+    public abstract TrashDao trashDao();
+
+    public static final Migration MIGRATION_1_2 = new Migration(1, 2) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS `trash_entries` ("
+                    + "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, "
+                    + "`entityType` TEXT NOT NULL, "
+                    + "`title` TEXT NOT NULL, "
+                    + "`subtitle` TEXT NOT NULL, "
+                    + "`amountMinorUnits` INTEGER NOT NULL, "
+                    + "`currencyCode` TEXT NOT NULL, "
+                    + "`payloadJson` TEXT NOT NULL, "
+                    + "`deletedAtEpochMs` INTEGER NOT NULL, "
+                    + "`expiresAtEpochMs` INTEGER NOT NULL)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_trash_entries_expiresAtEpochMs` ON `trash_entries` (`expiresAtEpochMs`)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_trash_entries_deletedAtEpochMs` ON `trash_entries` (`deletedAtEpochMs`)");
+        }
+    };
 
     public static AppDatabase getInstance(@NonNull Context context) {
         if (INSTANCE == null) {
@@ -51,6 +74,7 @@ public abstract class AppDatabase extends RoomDatabase {
                                     AppDatabase.class,
                                     BuildConfig.DB_NAME
                             )
+                            .addMigrations(MIGRATION_1_2)
                             .addCallback(seedCallback(context.getApplicationContext()))
                             .build();
                 }
@@ -68,6 +92,12 @@ public abstract class AppDatabase extends RoomDatabase {
                     return;
                 }
                 WRITE_EXECUTOR.execute(() -> seedDemoDataSync(getInstance(appContext)));
+            }
+
+            @Override
+            public void onOpen(@NonNull SupportSQLiteDatabase db) {
+                super.onOpen(db);
+                WRITE_EXECUTOR.execute(() -> getInstance(appContext).trashDao().deleteExpiredSync(System.currentTimeMillis()));
             }
         };
     }

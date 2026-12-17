@@ -4,30 +4,52 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.lifecycle.LiveData;
+import com.clearledger.app.BuildConfig;
 import com.clearledger.app.data.dao.AccountDao;
 import com.clearledger.app.data.dao.LoanReceivableDao;
 import com.clearledger.app.data.dao.TransactionDao;
+import com.clearledger.app.data.dao.TrashDao;
 import com.clearledger.app.data.entity.AccountEntity;
 import com.clearledger.app.data.entity.DebtRepaymentEntity;
 import com.clearledger.app.data.entity.LoanReceivableEntity;
 import com.clearledger.app.data.entity.TransactionEntity;
+import com.clearledger.app.data.entity.TrashEntryEntity;
 import com.clearledger.app.model.DebtDirection;
 import com.clearledger.app.model.DebtStatus;
 import com.clearledger.app.model.TransactionType;
+import com.google.gson.Gson;
 import java.util.List;
 
 public class LedgerRepository {
+
+    public interface TrashCallback {
+        void onTrashed(@NonNull TrashEntryEntity trashEntry);
+    }
+
+    public interface RestoreCallback {
+        void onRestored(boolean success);
+    }
+
+    public static class AccountTrashPayload {
+        public AccountEntity account;
+        public List<TransactionEntity> linkedTransactions;
+    }
+
+    private static final Gson GSON = new Gson();
+    private static final long DAY_MS = 86_400_000L;
 
     private final AppDatabase db;
     private final AccountDao accountDao;
     private final TransactionDao transactionDao;
     private final LoanReceivableDao loanDao;
+    private final TrashDao trashDao;
 
     public LedgerRepository(@NonNull Context context) {
         this.db = AppDatabase.getInstance(context);
         this.accountDao = db.accountDao();
         this.transactionDao = db.transactionDao();
         this.loanDao = db.loanReceivableDao();
+        this.trashDao = db.trashDao();
     }
 
     public LiveData<List<AccountEntity>> observeAccounts() {
@@ -42,6 +64,10 @@ public class LedgerRepository {
         return loanDao.observeAll();
     }
 
+    public LiveData<List<TrashEntryEntity>> observeTrash() {
+        return trashDao.observeAll();
+    }
+
     public void addAccount(@NonNull AccountEntity account) {
         AppDatabase.WRITE_EXECUTOR.execute(() -> accountDao.insert(account));
     }
@@ -51,10 +77,42 @@ public class LedgerRepository {
     }
 
     public void deleteAccount(@NonNull AccountEntity account) {
-        AppDatabase.WRITE_EXECUTOR.execute(() -> db.runInTransaction(() -> {
-            transactionDao.deleteByToAccountIdSync(account.id);
-            accountDao.delete(account);
-        }));
+        deleteAccountWithTrash(account, null);
+    }
+
+    public void deleteAccountWithTrash(@NonNull AccountEntity account, @Nullable TrashCallback callback) {
+        AppDatabase.WRITE_EXECUTOR.execute(() -> {
+            final TrashEntryEntity[] created = new TrashEntryEntity[1];
+            db.runInTransaction(() -> {
+                long now = System.currentTimeMillis();
+                long expires = now + (long) BuildConfig.TRASH_RETENTION_DAYS * DAY_MS;
+
+                AccountTrashPayload payload = new AccountTrashPayload();
+                payload.account = account;
+                payload.linkedTransactions = transactionDao.getForAccountSync(account.id);
+
+                String subtitle = account.type.name().replace('_', ' ')
+                        + (account.institution.isBlank() ? "" : " · " + account.institution);
+                TrashEntryEntity entry = new TrashEntryEntity(
+                        "ACCOUNT",
+                        account.name,
+                        subtitle,
+                        account.balanceMinorUnits,
+                        account.currencyCode,
+                        GSON.toJson(payload),
+                        now,
+                        expires
+                );
+                entry.id = trashDao.insert(entry);
+                created[0] = entry;
+
+                transactionDao.deleteByToAccountIdSync(account.id);
+                accountDao.delete(account);
+            });
+            if (callback != null && created[0] != null) {
+                callback.onTrashed(created[0]);
+            }
+        });
     }
 
     public void recordTransaction(
@@ -91,10 +149,41 @@ public class LedgerRepository {
     }
 
     public void deleteTransaction(@NonNull TransactionEntity tx) {
-        AppDatabase.WRITE_EXECUTOR.execute(() -> db.runInTransaction(() -> {
-            reverseBalanceEffectSync(tx);
-            transactionDao.delete(tx);
-        }));
+        deleteTransactionWithTrash(tx, null);
+    }
+
+    public void deleteTransactionWithTrash(@NonNull TransactionEntity tx, @Nullable TrashCallback callback) {
+        AppDatabase.WRITE_EXECUTOR.execute(() -> {
+            final TrashEntryEntity[] created = new TrashEntryEntity[1];
+            db.runInTransaction(() -> {
+                long now = System.currentTimeMillis();
+                long expires = now + (long) BuildConfig.TRASH_RETENTION_DAYS * DAY_MS;
+
+                AccountEntity acc = accountDao.findByIdSync(tx.accountId);
+                String currency = acc != null ? acc.currencyCode : BuildConfig.DEFAULT_CURRENCY;
+                String title = tx.category.isBlank() ? tx.type.name() : tx.category;
+                String subtitle = tx.type.name() + (acc != null ? " · " + acc.name : "");
+
+                TrashEntryEntity entry = new TrashEntryEntity(
+                        "TRANSACTION",
+                        title,
+                        subtitle,
+                        tx.amountMinorUnits,
+                        currency,
+                        GSON.toJson(tx),
+                        now,
+                        expires
+                );
+                entry.id = trashDao.insert(entry);
+                created[0] = entry;
+
+                reverseBalanceEffectSync(tx);
+                transactionDao.delete(tx);
+            });
+            if (callback != null && created[0] != null) {
+                callback.onTrashed(created[0]);
+            }
+        });
     }
 
     private void applyBalanceEffectSync(@NonNull TransactionEntity tx) {
@@ -164,11 +253,139 @@ public class LedgerRepository {
     }
 
     public void deleteLoanOrReceivable(@NonNull LoanReceivableEntity entity) {
-        AppDatabase.WRITE_EXECUTOR.execute(() -> loanDao.delete(entity));
+        deleteLoanWithTrash(entity, null);
+    }
+
+    public void deleteLoanWithTrash(@NonNull LoanReceivableEntity entity, @Nullable TrashCallback callback) {
+        AppDatabase.WRITE_EXECUTOR.execute(() -> {
+            final TrashEntryEntity[] created = new TrashEntryEntity[1];
+            db.runInTransaction(() -> {
+                long now = System.currentTimeMillis();
+                long expires = now + (long) BuildConfig.TRASH_RETENTION_DAYS * DAY_MS;
+
+                TrashEntryEntity entry = new TrashEntryEntity(
+                        "LOAN",
+                        entity.counterpartyName,
+                        entity.direction.name(),
+                        entity.remainingMinorUnits,
+                        BuildConfig.DEFAULT_CURRENCY,
+                        GSON.toJson(entity),
+                        now,
+                        expires
+                );
+                entry.id = trashDao.insert(entry);
+                created[0] = entry;
+
+                loanDao.delete(entity);
+            });
+            if (callback != null && created[0] != null) {
+                callback.onTrashed(created[0]);
+            }
+        });
+    }
+
+    public void restoreFromTrash(@NonNull TrashEntryEntity entry, @Nullable RestoreCallback callback) {
+        AppDatabase.WRITE_EXECUTOR.execute(() -> {
+            final boolean[] ok = {false};
+            db.runInTransaction(() -> {
+                switch (entry.entityType) {
+                    case "TRANSACTION" -> {
+                        TransactionEntity tx = GSON.fromJson(entry.payloadJson, TransactionEntity.class);
+                        if (tx == null) return;
+                        AccountEntity fromAcc = accountDao.findByIdSync(tx.accountId);
+                        if (fromAcc == null) return;
+                        if (tx.toAccountId != null && accountDao.findByIdSync(tx.toAccountId) == null) return;
+                        applyBalanceEffectSync(tx);
+                        tx.id = 0;
+                        transactionDao.insert(tx);
+                        trashDao.delete(entry);
+                        ok[0] = true;
+                    }
+                    case "ACCOUNT" -> {
+                        AccountTrashPayload payload = GSON.fromJson(entry.payloadJson, AccountTrashPayload.class);
+                        if (payload == null || payload.account == null) return;
+                        accountDao.insert(payload.account);
+                        if (payload.linkedTransactions != null) {
+                            for (TransactionEntity tx : payload.linkedTransactions) {
+                                transactionDao.insert(tx);
+                            }
+                        }
+                        trashDao.delete(entry);
+                        ok[0] = true;
+                    }
+                    case "LOAN" -> {
+                        LoanReceivableEntity loan = GSON.fromJson(entry.payloadJson, LoanReceivableEntity.class);
+                        if (loan == null) return;
+                        loan.id = 0;
+                        loanDao.insert(loan);
+                        trashDao.delete(entry);
+                        ok[0] = true;
+                    }
+                }
+            });
+            if (callback != null) {
+                callback.onRestored(ok[0]);
+            }
+        });
+    }
+
+    public void permanentlyDeleteTrash(@NonNull TrashEntryEntity entry) {
+        AppDatabase.WRITE_EXECUTOR.execute(() -> trashDao.delete(entry));
+    }
+
+    public void emptyTrash() {
+        AppDatabase.WRITE_EXECUTOR.execute(trashDao::deleteAllSync);
+    }
+
+    public void purgeExpiredTrash() {
+        AppDatabase.WRITE_EXECUTOR.execute(() -> trashDao.deleteExpiredSync(System.currentTimeMillis()));
     }
 
     public void clearAllData() {
         AppDatabase.WRITE_EXECUTOR.execute(() -> db.runInTransaction(() -> {
+            long now = System.currentTimeMillis();
+            long expires = now + (long) BuildConfig.TRASH_RETENTION_DAYS * DAY_MS;
+
+            for (TransactionEntity tx : transactionDao.getAllSync()) {
+                trashDao.insert(new TrashEntryEntity(
+                        "TRANSACTION",
+                        tx.category.isBlank() ? tx.type.name() : tx.category,
+                        tx.type.name(),
+                        tx.amountMinorUnits,
+                        BuildConfig.DEFAULT_CURRENCY,
+                        GSON.toJson(tx),
+                        now,
+                        expires
+                ));
+            }
+            for (LoanReceivableEntity loan : loanDao.getAllSync()) {
+                trashDao.insert(new TrashEntryEntity(
+                        "LOAN",
+                        loan.counterpartyName,
+                        loan.direction.name(),
+                        loan.remainingMinorUnits,
+                        BuildConfig.DEFAULT_CURRENCY,
+                        GSON.toJson(loan),
+                        now,
+                        expires
+                ));
+            }
+            for (AccountEntity acc : accountDao.getAllSync()) {
+                AccountTrashPayload payload = new AccountTrashPayload();
+                payload.account = acc;
+                payload.linkedTransactions = List.of();
+                trashDao.insert(new TrashEntryEntity(
+                        "ACCOUNT",
+                        acc.name,
+                        acc.type.name().replace('_', ' '),
+                        acc.balanceMinorUnits,
+                        acc.currencyCode,
+                        GSON.toJson(payload),
+                        now,
+                        expires
+                ));
+            }
+
             transactionDao.deleteAllSync();
             loanDao.deleteAllSync();
             accountDao.deleteAllSync();

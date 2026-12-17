@@ -3,6 +3,7 @@ import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
+  BellRing,
   Download,
   Monitor,
   Pencil,
@@ -12,10 +13,14 @@ import {
   Smartphone,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { AndroidSourceExplorer } from './components/AndroidSourceExplorer';
+import { BankSmsModal } from './components/BankSmsModal';
 import { EntryModal, type ModalMode } from './components/EntryModal';
+import { InfoTip } from './components/InfoTip';
 import { MobilePreview } from './components/MobilePreview';
+import { TrashModal } from './components/TrashModal';
 import { appConfig } from './config/appConfig';
 import { LOCALE_OPTIONS, TRANSLATIONS } from './i18n/translations';
 import {
@@ -27,8 +32,10 @@ import {
   type LedgerBackupPayload,
   type LedgerTransaction,
   type LoanReceivable,
+  type ParsedBankMessage,
   type SupportedLocale,
   type TransactionType,
+  type TrashEntry,
 } from './types/ledger';
 import {
   applyTransactionToAccounts,
@@ -36,8 +43,10 @@ import {
   createInitialLedgerState,
   exportTransactionsToCsv,
   formatDate,
+  formatDateTime,
   formatMoney,
   parseCsvTransactions,
+  purgeExpiredTrash,
   reverseTransactionFromAccounts,
 } from './utils/ledgerEngine';
 
@@ -47,11 +56,18 @@ interface StoredWorkspace {
   accounts: Account[];
   transactions: LedgerTransaction[];
   loans: LoanReceivable[];
+  trash?: TrashEntry[];
   locale: SupportedLocale;
   currency: CurrencyCode;
 }
 
-function loadInitialWorkspace(): StoredWorkspace {
+interface UndoToastState {
+  trashId: string;
+  label: string;
+  secondsLeft: number;
+}
+
+function loadInitialWorkspace(): Required<StoredWorkspace> {
   try {
     const raw = localStorage.getItem(appConfig.storageKey);
     if (raw) {
@@ -61,6 +77,7 @@ function loadInitialWorkspace(): StoredWorkspace {
           accounts: parsed.accounts,
           transactions: parsed.transactions,
           loans: parsed.loans,
+          trash: Array.isArray(parsed.trash) ? purgeExpiredTrash(parsed.trash) : [],
           locale: parsed.locale ?? appConfig.defaultLocale,
           currency: parsed.currency ?? appConfig.defaultCurrency,
         };
@@ -70,7 +87,12 @@ function loadInitialWorkspace(): StoredWorkspace {
     // Fall back to fresh seed data
   }
   const seed = createInitialLedgerState();
-  return { ...seed, locale: appConfig.defaultLocale, currency: appConfig.defaultCurrency };
+  return {
+    ...seed,
+    trash: [],
+    locale: appConfig.defaultLocale,
+    currency: appConfig.defaultCurrency,
+  };
 }
 
 export default function App() {
@@ -78,12 +100,18 @@ export default function App() {
   const [accounts, setAccounts] = useState<Account[]>(initial.accounts);
   const [transactions, setTransactions] = useState<LedgerTransaction[]>(initial.transactions);
   const [loans, setLoans] = useState<LoanReceivable[]>(initial.loans);
+  const [trash, setTrash] = useState<TrashEntry[]>(initial.trash);
   const [locale, setLocale] = useState<SupportedLocale>(initial.locale);
   const [currency, setCurrency] = useState<CurrencyCode>(initial.currency);
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('overview');
   const [phonePreview, setPhonePreview] = useState(false);
   const [modalMode, setModalMode] = useState<ModalMode | null>(null);
+  const [showBankSmsModal, setShowBankSmsModal] = useState(false);
+  const [showTrashModal, setShowTrashModal] = useState(false);
+
+  const [pendingAlerts, setPendingAlerts] = useState<ParsedBankMessage[]>([]);
+  const [undoToast, setUndoToast] = useState<UndoToastState | null>(null);
 
   const [txFilter, setTxFilter] = useState<'ALL' | TransactionType>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -96,9 +124,23 @@ export default function App() {
   const t = TRANSLATIONS[locale];
 
   useEffect(() => {
-    const payload: StoredWorkspace = { accounts, transactions, loans, locale, currency };
+    const cleanTrash = purgeExpiredTrash(trash);
+    const payload: StoredWorkspace = { accounts, transactions, loans, trash: cleanTrash, locale, currency };
     localStorage.setItem(appConfig.storageKey, JSON.stringify(payload));
-  }, [accounts, transactions, loans, locale, currency]);
+  }, [accounts, transactions, loans, trash, locale, currency]);
+
+  // Countdown timer for Undo bar (few seconds after deleting)
+  useEffect(() => {
+    if (!undoToast) return;
+    if (undoToast.secondsLeft <= 0) {
+      setUndoToast(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setUndoToast((prev) => (prev ? { ...prev, secondsLeft: prev.secondsLeft - 1 } : null));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [undoToast]);
 
   const accountById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
 
@@ -182,11 +224,41 @@ export default function App() {
     const newTx: LedgerTransaction = { id: nextId, ...payload };
     setAccounts((prev) => applyTransactionToAccounts(prev, payload));
     setTransactions((prev) => [newTx, ...prev].sort((a, b) => b.occurredAtEpochMs - a.occurredAtEpochMs));
+
+    const pendingAlertId = modalMode?.kind === 'transaction' ? modalMode.prefill?.pendingAlertId : undefined;
+    if (pendingAlertId) {
+      setPendingAlerts((prev) => prev.filter((a) => a.id !== pendingAlertId));
+    }
+  };
+
+  const triggerUndoToast = (trashId: string, label: string) => {
+    setUndoToast({
+      trashId,
+      label,
+      secondsLeft: appConfig.undoTimeoutSeconds,
+    });
   };
 
   const handleDeleteTransaction = (tx: LedgerTransaction) => {
+    const now = Date.now();
+    const retentionMs = appConfig.trashRetentionDays * 86_400_000;
+    const trashId = `tr_tx_${tx.id}_${now}`;
+    const fromAcc = accountById.get(tx.accountId)?.name ?? '';
+    const entry: TrashEntry = {
+      id: trashId,
+      entityType: 'TRANSACTION',
+      title: tx.category || t.expense,
+      subtitle: `${tx.type}${fromAcc ? ` · ${fromAcc}` : ''}`,
+      amountMinorUnits: tx.amountMinorUnits,
+      deletedAtEpochMs: now,
+      expiresAtEpochMs: now + retentionMs,
+      payload: tx,
+    };
+
     setAccounts((prev) => reverseTransactionFromAccounts(prev, tx));
     setTransactions((prev) => prev.filter((item) => item.id !== tx.id));
+    setTrash((prev) => [entry, ...purgeExpiredTrash(prev, now)]);
+    triggerUndoToast(trashId, `${tx.category || t.expense} · ${t.deletedMovedToTrash}`);
   };
 
   const handleSaveAccount = (
@@ -231,10 +303,29 @@ export default function App() {
   };
 
   const handleDeleteAccount = (account: Account) => {
+    const now = Date.now();
+    const retentionMs = appConfig.trashRetentionDays * 86_400_000;
+    const trashId = `tr_acc_${account.id}_${now}`;
+    const linkedTransactions = transactions.filter(
+      (tx) => tx.accountId === account.id || tx.toAccountId === account.id
+    );
+    const entry: TrashEntry = {
+      id: trashId,
+      entityType: 'ACCOUNT',
+      title: account.name,
+      subtitle: `${account.type.replace('_', ' ')}${account.institution ? ` · ${account.institution}` : ''}`,
+      amountMinorUnits: account.balanceMinorUnits,
+      deletedAtEpochMs: now,
+      expiresAtEpochMs: now + retentionMs,
+      payload: { account, linkedTransactions },
+    };
+
     setAccounts((prev) => prev.filter((acc) => acc.id !== account.id));
     setTransactions((prev) =>
       prev.filter((tx) => tx.accountId !== account.id && tx.toAccountId !== account.id)
     );
+    setTrash((prev) => [entry, ...purgeExpiredTrash(prev, now)]);
+    triggerUndoToast(trashId, `${account.name} · ${t.deletedMovedToTrash}`);
   };
 
   const handleSaveLoan = (
@@ -302,14 +393,125 @@ export default function App() {
   };
 
   const handleDeleteLoan = (loan: LoanReceivable) => {
+    const now = Date.now();
+    const retentionMs = appConfig.trashRetentionDays * 86_400_000;
+    const trashId = `tr_loan_${loan.id}_${now}`;
+    const entry: TrashEntry = {
+      id: trashId,
+      entityType: 'LOAN',
+      title: loan.counterpartyName,
+      subtitle: loan.direction === 'RECEIVABLE' ? t.receivableLabel : t.loanPayableLabel,
+      amountMinorUnits: loan.remainingMinorUnits,
+      deletedAtEpochMs: now,
+      expiresAtEpochMs: now + retentionMs,
+      payload: loan,
+    };
+
     setLoans((prev) => prev.filter((item) => item.id !== loan.id));
+    setTrash((prev) => [entry, ...purgeExpiredTrash(prev, now)]);
+    triggerUndoToast(trashId, `${loan.counterpartyName} · ${t.deletedMovedToTrash}`);
+  };
+
+  const handleRestoreFromTrash = (entry: TrashEntry) => {
+    if (entry.entityType === 'TRANSACTION') {
+      const tx = entry.payload;
+      const hasFrom = accounts.some((a) => a.id === tx.accountId);
+      const hasTo = tx.toAccountId === null || accounts.some((a) => a.id === tx.toAccountId);
+      if (!hasFrom || !hasTo) {
+        setExchangeFeedback(t.restoreAccountFirstMsg);
+        return;
+      }
+      setAccounts((prev) => applyTransactionToAccounts(prev, tx));
+      setTransactions((prev) => {
+        if (prev.some((existing) => existing.id === tx.id)) return prev;
+        return [tx, ...prev].sort((a, b) => b.occurredAtEpochMs - a.occurredAtEpochMs);
+      });
+    } else if (entry.entityType === 'ACCOUNT') {
+      const { account, linkedTransactions } = entry.payload;
+      setAccounts((prev) => (prev.some((a) => a.id === account.id) ? prev : [...prev, account]));
+      if (linkedTransactions.length > 0) {
+        setTransactions((prev) => {
+          const existingIds = new Set(prev.map((x) => x.id));
+          const merged = [...prev, ...linkedTransactions.filter((x) => !existingIds.has(x.id))];
+          return merged.sort((a, b) => b.occurredAtEpochMs - a.occurredAtEpochMs);
+        });
+      }
+    } else if (entry.entityType === 'LOAN') {
+      const loan = entry.payload;
+      setLoans((prev) => (prev.some((l) => l.id === loan.id) ? prev : [loan, ...prev]));
+    }
+
+    setTrash((prev) => prev.filter((item) => item.id !== entry.id));
+    setUndoToast((prev) => (prev?.trashId === entry.id ? null : prev));
+    setExchangeFeedback(null);
+  };
+
+  const handleTriggerUndo = () => {
+    if (!undoToast) return;
+    const match = trash.find((item) => item.id === undoToast.trashId);
+    if (match) {
+      handleRestoreFromTrash(match);
+    }
+    setUndoToast(null);
+  };
+
+  const handleDeleteForever = (entry: TrashEntry) => {
+    setTrash((prev) => prev.filter((item) => item.id !== entry.id));
+    setUndoToast((prev) => (prev?.trashId === entry.id ? null : prev));
+  };
+
+  const handleEmptyTrash = () => {
+    setTrash([]);
+    setUndoToast(null);
   };
 
   const handleClearAllData = () => {
+    const now = Date.now();
+    const retentionMs = appConfig.trashRetentionDays * 86_400_000;
+    const newTrashItems: TrashEntry[] = [
+      ...transactions.map(
+        (tx): TrashEntry => ({
+          id: `tr_tx_${tx.id}_${now}`,
+          entityType: 'TRANSACTION',
+          title: tx.category || t.expense,
+          subtitle: tx.type,
+          amountMinorUnits: tx.amountMinorUnits,
+          deletedAtEpochMs: now,
+          expiresAtEpochMs: now + retentionMs,
+          payload: tx,
+        })
+      ),
+      ...loans.map(
+        (loan): TrashEntry => ({
+          id: `tr_loan_${loan.id}_${now}`,
+          entityType: 'LOAN',
+          title: loan.counterpartyName,
+          subtitle: loan.direction === 'RECEIVABLE' ? t.receivableLabel : t.loanPayableLabel,
+          amountMinorUnits: loan.remainingMinorUnits,
+          deletedAtEpochMs: now,
+          expiresAtEpochMs: now + retentionMs,
+          payload: loan,
+        })
+      ),
+      ...accounts.map(
+        (acc): TrashEntry => ({
+          id: `tr_acc_${acc.id}_${now}`,
+          entityType: 'ACCOUNT',
+          title: acc.name,
+          subtitle: acc.type.replace('_', ' '),
+          amountMinorUnits: acc.balanceMinorUnits,
+          deletedAtEpochMs: now,
+          expiresAtEpochMs: now + retentionMs,
+          payload: { account: acc, linkedTransactions: [] },
+        })
+      ),
+    ];
+
     setAccounts([]);
     setTransactions([]);
     setLoans([]);
-    setExchangeFeedback(null);
+    setTrash((prev) => [...newTrashItems, ...purgeExpiredTrash(prev, now)]);
+    setExchangeFeedback(t.deletedMovedToTrash);
   };
 
   const handleResetDemoData = () => {
@@ -318,6 +520,62 @@ export default function App() {
     setTransactions(seed.transactions);
     setLoans(seed.loans);
     setExchangeFeedback(null);
+  };
+
+  const handleNotifyParsed = (parsed: ParsedBankMessage) => {
+    setPendingAlerts((prev) => [parsed, ...prev]);
+
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      const fireDesktopNotification = () => {
+        try {
+          const notif = new Notification(`${parsed.bankName} · ${t.pendingSmsNotificationTitle}`, {
+            body: `${formatMoney(parsed.amountMinorUnits, parsed.currencyCode, locale)} · ${parsed.category} — ${t.completeInLedger}`,
+          });
+          notif.onclick = () => {
+            window.focus();
+            handleCompleteBankAlert(parsed);
+          };
+        } catch {
+          // Ignore browser environments restricting Notification constructor
+        }
+      };
+
+      if (Notification.permission === 'granted') {
+        fireDesktopNotification();
+      } else if (Notification.permission === 'default') {
+        Notification.requestPermission()
+          .then((perm) => {
+            if (perm === 'granted') fireDesktopNotification();
+          })
+          .catch(() => {});
+      }
+    }
+  };
+
+  const handleCompleteBankAlert = (alert: ParsedBankMessage) => {
+    if (accounts.length === 0) {
+      setExchangeFeedback(t.needAccountMsg);
+      setModalMode({ kind: 'account' });
+      return;
+    }
+    const noteParts = [alert.bankName];
+    if (alert.accountHint) noteParts.push(alert.accountHint);
+    if (alert.counterparty) noteParts.push(alert.counterparty);
+    if (alert.reference) noteParts.push(`Ref ${alert.reference}`);
+
+    setModalMode({
+      kind: 'transaction',
+      prefill: {
+        type: alert.type,
+        amountMinorUnits: alert.amountMinorUnits,
+        accountId: alert.matchedAccountId ?? accounts[0]?.id,
+        toAccountId: alert.matchedToAccountId,
+        category: alert.category,
+        note: noteParts.join(' · '),
+        occurredAtEpochMs: alert.occurredAtEpochMs,
+        pendingAlertId: alert.id,
+      },
+    });
   };
 
   const openTransactionCreateModal = () => {
@@ -419,6 +677,7 @@ export default function App() {
       setAccounts(backup.accounts);
       setTransactions(backup.transactions);
       setLoans(Array.isArray(backup.loansAndReceivables) ? backup.loansAndReceivables : []);
+      setTrash(Array.isArray(backup.trash) ? purgeExpiredTrash(backup.trash) : []);
       setExchangeFeedback(t.importSuccessMsg);
     } catch {
       setExchangeFeedback(t.importErrorMsg);
@@ -601,7 +860,7 @@ export default function App() {
               onClick={() =>
                 triggerDownload(
                   appConfig.exportJsonFilename,
-                  buildBackupJson(accounts, transactions, loans),
+                  buildBackupJson(accounts, transactions, loans, trash),
                   'application/json'
                 )
               }
@@ -609,6 +868,29 @@ export default function App() {
             >
               <Download className="w-3.5 h-3.5" />
               <span>{t.exportJson}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowBankSmsModal(true)}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#0F4C5C]/25 bg-[#E6F0F2] text-xs font-medium text-[#0F4C5C] hover:bg-[#D5E6EA] transition-colors whitespace-nowrap"
+            >
+              <BellRing className="w-3.5 h-3.5" />
+              <span>
+                {t.bankSmsLabel}
+                {pendingAlerts.length > 0 ? ` (${pendingAlerts.length})` : ''}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowTrashModal(true)}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>
+                {t.trashLabel} ({trash.length})
+              </span>
             </button>
 
             <button
@@ -647,6 +929,51 @@ export default function App() {
         </div>
       </div>
 
+      {/* Interactive Bank SMS Alert Notification Banner (Desktop Mode) */}
+      {!phonePreview && pendingAlerts.length > 0 && (
+        <div className="bg-[#E6F0F2] border-b border-[#0F4C5C]/20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
+              <BellRing className="w-4 h-4 text-[#0F4C5C] shrink-0 mt-0.5 sm:mt-0" />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-[#0F4C5C]">
+                  {pendingAlerts[0].bankName} · {t.pendingSmsNotificationTitle} ·{' '}
+                  <span className="font-mono tabular-nums">
+                    {formatMoney(pendingAlerts[0].amountMinorUnits, pendingAlerts[0].currencyCode, locale)}
+                  </span>
+                </p>
+                <p className="text-xs text-slate-700 truncate">
+                  {pendingAlerts[0].category}
+                  {pendingAlerts[0].accountHint ? ` · ${pendingAlerts[0].accountHint}` : ''}
+                  {pendingAlerts[0].reference ? ` · Ref ${pendingAlerts[0].reference}` : ''} ·{' '}
+                  {formatDateTime(pendingAlerts[0].occurredAtEpochMs, locale)}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleCompleteBankAlert(pendingAlerts[0])}
+                className="py-1.5 px-3.5 rounded-lg bg-[#0F4C5C] text-white text-xs font-medium hover:bg-[#0B3945] transition-colors whitespace-nowrap"
+              >
+                {t.completeInLedger}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setPendingAlerts((prev) => prev.filter((item) => item.id !== pendingAlerts[0].id))
+                }
+                className="p-1.5 rounded-lg text-slate-600 hover:bg-white/70 transition-colors"
+                aria-label={t.dismissLabel}
+                title={t.dismissLabel}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Content */}
       <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 flex-1">
         {phonePreview && activeTab !== 'android' ? (
@@ -654,6 +981,11 @@ export default function App() {
             accounts={accounts}
             transactions={transactions}
             loans={loans}
+            pendingAlerts={pendingAlerts}
+            trashCount={trash.length}
+            undoLabel={
+              undoToast ? `${undoToast.label} (${undoToast.secondsLeft}s)` : null
+            }
             currency={currency}
             locale={locale}
             t={t}
@@ -670,6 +1002,13 @@ export default function App() {
             onEditAccount={(acc) => setModalMode({ kind: 'account', existing: acc })}
             onEditLoan={(loan) => setModalMode({ kind: 'loan', existing: loan })}
             onRecordPayment={(loan) => setModalMode({ kind: 'repayment', loan })}
+            onOpenBankSms={() => setShowBankSmsModal(true)}
+            onOpenTrash={() => setShowTrashModal(true)}
+            onCompleteAlert={handleCompleteBankAlert}
+            onDismissAlert={(alertId) =>
+              setPendingAlerts((prev) => prev.filter((item) => item.id !== alertId))
+            }
+            onTriggerUndo={handleTriggerUndo}
           />
         ) : (
           <>
@@ -678,7 +1017,10 @@ export default function App() {
                 {/* 4-column KPI strip */}
                 <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="rounded-xl bg-white border border-slate-200 p-5">
-                    <p className="text-xs font-medium text-slate-500">{t.netWorth}</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-medium text-slate-500">{t.netWorth}</p>
+                      <InfoTip text={t.infoNetWorth} />
+                    </div>
                     <p className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-2">
                       {formatMoney(metrics.netWorth, currency, locale)}
                     </p>
@@ -708,7 +1050,10 @@ export default function App() {
                   </div>
 
                   <div className="rounded-xl bg-white border border-slate-200 p-5">
-                    <p className="text-xs font-medium text-slate-500">{t.netDebtPosition}</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-medium text-slate-500">{t.netDebtPosition}</p>
+                      <InfoTip text={t.infoLoans} />
+                    </div>
                     <p className="text-2xl font-bold text-[#0F4C5C] font-mono tabular-nums mt-2">
                       {formatMoney(metrics.netDebt, currency, locale)}
                     </p>
@@ -723,7 +1068,10 @@ export default function App() {
                 <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                   <div className="lg:col-span-5 space-y-6">
                     <div className="rounded-xl bg-white border border-slate-200 p-6">
-                      <h2 className="text-base font-semibold text-slate-900">{t.cashflowBreakdown}</h2>
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-base font-semibold text-slate-900">{t.cashflowBreakdown}</h2>
+                        <InfoTip text={t.infoCashflow} />
+                      </div>
                       <div className="mt-4 space-y-3">
                         <div className="flex items-center justify-between text-sm">
                           <span className="text-slate-600">{t.income}</span>
@@ -844,7 +1192,7 @@ export default function App() {
                                         ? t.expense
                                         : t.transfer}{' '}
                                     · {tx.type === 'TRANSFER' ? `${fromAcc} → ${toAcc}` : fromAcc} ·{' '}
-                                    {formatDate(tx.occurredAtEpochMs, locale)}
+                                    {formatDateTime(tx.occurredAtEpochMs, locale)}
                                   </p>
                                 </div>
                               </button>
@@ -953,7 +1301,7 @@ export default function App() {
                             return (
                               <tr key={tx.id} className="hover:bg-slate-50/70 transition-colors">
                                 <td className="py-3 px-4 text-xs text-slate-500 whitespace-nowrap font-mono tabular-nums">
-                                  {formatDate(tx.occurredAtEpochMs, locale)}
+                                  {formatDateTime(tx.occurredAtEpochMs, locale)}
                                 </td>
                                 <td className="py-3 px-4 font-medium text-slate-900">
                                   <span>{tx.category}</span>
@@ -1320,6 +1668,59 @@ export default function App() {
           onSubmitRepayment={handleRecordRepayment}
         />
       )}
+
+      {showBankSmsModal && (
+        <BankSmsModal
+          accounts={accounts}
+          currency={currency}
+          t={t}
+          onClose={() => setShowBankSmsModal(false)}
+          onNotifyParsed={handleNotifyParsed}
+        />
+      )}
+
+      {showTrashModal && (
+        <TrashModal
+          items={trash}
+          currency={currency}
+          locale={locale}
+          t={t}
+          onClose={() => setShowTrashModal(false)}
+          onRestore={handleRestoreFromTrash}
+          onDeleteForever={handleDeleteForever}
+          onEmptyTrash={handleEmptyTrash}
+        />
+      )}
+
+      {!phonePreview && undoToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4 px-4 py-3 rounded-xl bg-slate-900 text-white shadow-xl border border-slate-700 max-w-md w-[calc(100%-2rem)] justify-between"
+        >
+          <span className="text-xs font-medium truncate">
+            {undoToast.label} ({undoToast.secondsLeft}s)
+          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleTriggerUndo}
+              className="py-1 px-2.5 rounded-md bg-[#0F4C5C] hover:bg-[#136073] text-xs font-semibold text-white transition-colors whitespace-nowrap"
+            >
+              {t.undoLabel}
+            </button>
+            <button
+              type="button"
+              onClick={() => setUndoToast(null)}
+              aria-label={t.dismissLabel}
+              className="p-1 rounded text-slate-400 hover:text-white"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+

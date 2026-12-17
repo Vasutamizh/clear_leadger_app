@@ -62,4 +62,40 @@
     <string name="msg_backup_restored">%1$d खाते पुनर्स्थापित हुए</string>
     <string name="msg_operation_failed">विफल: %1$s</string>
     <string name="filter_all">सभी</string>
+
+    <string name="action_bank_alerts">बैंक SMS अलर्ट</string>
+    <string name="action_trash">ट्रैश (30 दिन)</string>
+    <string name="action_undo">पूर्ववत करें</string>
+    <string name="action_restore">पुनर्स्थापित करें</string>
+    <string name="action_delete_forever">स्थायी रूप से हटाएं</string>
+    <string name="action_empty_trash">ट्रैश खाली करें</string>
+    <string name="action_detect_notify">पहचानें और सूचित करें</string>
+    <string name="action_complete_in_ledger">ClearLedger में पूरा करें</string>
+    <string name="action_grant_sms_permission">SMS और सूचना अनुमति दें</string>
+
+    <string name="label_date">तिथि</string>
+    <string name="label_time">समय</string>
+    <string name="label_days_left">%1$d दिन शेष</string>
+    <string name="label_bank_sms_samples">भारतीय बैंक SMS उदाहरण</string>
+    <string name="section_bank_sms">बैंक SMS और अलर्ट</string>
+
+    <string name="hint_sms_sender">प्रेषक (उदा. VM-HDFCBK, JD-CUBANK)</string>
+    <string name="hint_sms_body">HDFC / City Union Bank लेन-देन SMS यहाँ पेस्ट करें…</string>
+
+    <string name="info_net_worth">निवल संपत्ति = कुल संपत्ति घटा कुल देनदारियां।</string>
+    <string name="info_date_time">पिछले भुगतान दर्ज करने के लिए कोई भी पिछली तिथि और समय चुनें।</string>
+    <string name="info_bank_sms">HDFC Bank, City Union Bank (CUB), SBI और UPI SMS से राशि पढ़कर सूचना भेजता है।</string>
+    <string name="info_trash">हटाए गए रिकॉर्ड %1$d दिनों तक ट्रैश में सुरक्षित रहते हैं।</string>
+
+    <string name="notification_channel_bank_alerts">बैंक लेन-देन अलर्ट</string>
+    <string name="notification_tap_to_complete">"%1$s" को ClearLedger में पूरा करने के लिए टैप करें</string>
+    <string name="msg_moved_to_trash">"%1$s" को 30 दिनों के लिए ट्रैश में भेजा गया</string>
+    <string name="msg_restored_from_trash">"%1$s" पुनर्स्थापित हो गया</string>
+    <string name="msg_restore_account_first">पहले संबंधित खाता पुनर्स्थापित करें</string>
+    <string name="msg_trash_empty">ट्रैश खाली है</string>
+    <string name="msg_trash_emptied">ट्रैश खाली कर दिया गया</string>
+    <string name="msg_sms_permissions_granted">SMS और सूचना अनुमति सक्षम है</string>
+    <string name="msg_sms_permission_needed">SMS या सूचना अनुमति आवश्यक है</string>
+    <string name="msg_sms_parse_failed">संदेश से राशि की पहचान नहीं हो सकी</string>
+    <string name="msg_notification_sent">सूचना भेजी गई</string>
 </resources>

@@ -144,6 +144,36 @@ public class SettingsExchangeFragment extends Fragment {
         binding.btnExportJson.setOnClickListener(v -> exportJsonLauncher.launch(BuildConfig.EXPORT_JSON_FILENAME));
         binding.btnImportJson.setOnClickListener(v -> importJsonLauncher.launch(new String[]{"application/json", "*/*"}));
 
+        binding.btnInfoSms.setOnClickListener(v -> new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.section_bank_sms)
+                .setMessage(R.string.info_bank_sms)
+                .setPositiveButton(android.R.string.ok, null)
+                .show());
+
+        binding.btnOpenBankSms.setOnClickListener(v -> {
+            if (getActivity() instanceof MainActivity act) {
+                act.openBankSmsDialog();
+            }
+        });
+
+        binding.btnGrantSmsPerm.setOnClickListener(v -> {
+            if (getActivity() instanceof MainActivity act) {
+                act.requestBankSmsAndNotificationPermissions();
+            }
+        });
+
+        binding.btnInfoTrash.setOnClickListener(v -> new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.action_trash)
+                .setMessage(getString(R.string.info_trash, BuildConfig.TRASH_RETENTION_DAYS))
+                .setPositiveButton(android.R.string.ok, null)
+                .show());
+
+        binding.btnOpenTrash.setOnClickListener(v -> {
+            if (getActivity() instanceof MainActivity act) {
+                act.openTrashDialog();
+            }
+        });
+
         binding.btnResetDemoData.setOnClickListener(v -> {
             viewModel.resetDemoData();
             showToast(getString(R.string.msg_demo_restored));

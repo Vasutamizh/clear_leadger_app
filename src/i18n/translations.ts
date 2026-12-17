@@ -75,6 +75,36 @@ export interface TranslationBundle {
   duePrefix: string;
   importSuccessMsg: string;
   importErrorMsg: string;
+  timeLabel: string;
+  pastPaymentHint: string;
+  bankSmsLabel: string;
+  bankSmsTitle: string;
+  bankSmsSubtitle: string;
+  smsSenderLabel: string;
+  smsMessageLabel: string;
+  detectNotify: string;
+  sampleMessagesLabel: string;
+  completeInLedger: string;
+  dismissLabel: string;
+  pendingSmsNotificationTitle: string;
+  smsParseError: string;
+  trashLabel: string;
+  trashTitle: string;
+  trashSubtitle: string;
+  restoreLabel: string;
+  deleteForeverLabel: string;
+  emptyTrashLabel: string;
+  daysLeftSuffix: string;
+  trashEmptyMsg: string;
+  restoreAccountFirstMsg: string;
+  undoLabel: string;
+  deletedMovedToTrash: string;
+  infoNetWorth: string;
+  infoCashflow: string;
+  infoLoans: string;
+  infoDateTime: string;
+  infoBankSms: string;
+  infoTrash: string;
 }
 
 export const LOCALE_OPTIONS: { code: SupportedLocale; label: string; bcp47: string }[] = [
@@ -161,6 +191,36 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationBundle> = {
     duePrefix: 'Due',
     importSuccessMsg: 'Imported successfully',
     importErrorMsg: 'Could not parse the selected file.',
+    timeLabel: 'Time',
+    pastPaymentHint: 'Set any past date and time to log historical payments accurately.',
+    bankSmsLabel: 'Bank Alerts',
+    bankSmsTitle: 'Bank SMS & Transfer Reader',
+    bankSmsSubtitle: 'Reads transaction alerts from Indian banks (HDFC, City Union Bank, SBI, ICICI, Axis) locally on-device and sends a notification to complete the entry.',
+    smsSenderLabel: 'Sender ID',
+    smsMessageLabel: 'Transaction SMS Message',
+    detectNotify: 'Detect & Notify',
+    sampleMessagesLabel: 'Try Bank SMS Templates',
+    completeInLedger: 'Complete Entry',
+    dismissLabel: 'Dismiss',
+    pendingSmsNotificationTitle: 'Bank Alert Detected',
+    smsParseError: 'Could not detect a valid INR/currency transaction amount in that message.',
+    trashLabel: 'Trash',
+    trashTitle: 'Trash (30-Day Recovery)',
+    trashSubtitle: 'Deleted transactions, accounts, and loans are held here for 30 days before permanent removal.',
+    restoreLabel: 'Restore',
+    deleteForeverLabel: 'Delete Forever',
+    emptyTrashLabel: 'Empty Trash',
+    daysLeftSuffix: 'd left',
+    trashEmptyMsg: 'Trash is empty. Deleted records stay recoverable here for 30 days.',
+    restoreAccountFirstMsg: 'Restore the linked account from Trash before restoring this transaction.',
+    undoLabel: 'Undo',
+    deletedMovedToTrash: 'Moved to Trash (30-day recovery)',
+    infoNetWorth: 'Net Worth equals Total Assets minus Total Liabilities across all active accounts.',
+    infoCashflow: 'Transfers move money between your own accounts and do not inflate Income or Expense totals.',
+    infoLoans: 'Track money owed to you (Receivables) and money you owe (Loans Payable) with installment history.',
+    infoDateTime: 'Choose any past date and time when recording earlier expenses, income, or transfers.',
+    infoBankSms: 'On Android, ClearLedger reads incoming SMS from HDFC, City Union Bank (CUB), SBI, ICICI, and Axis locally and raises a quick notification.',
+    infoTrash: 'Deleted records are kept in Trash for 30 days so you can restore them anytime, and are auto-purged afterward.',
   },
   es: {
     appTitle: 'ClearLedger',
@@ -237,6 +297,36 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationBundle> = {
     duePrefix: 'Vence',
     importSuccessMsg: 'Importación completada',
     importErrorMsg: 'No se pudo procesar el archivo.',
+    timeLabel: 'Hora',
+    pastPaymentHint: 'Elige cualquier fecha y hora anterior para registrar pagos pasados.',
+    bankSmsLabel: 'Alertas Bancarias',
+    bankSmsTitle: 'Lector de SMS Bancarios',
+    bankSmsSubtitle: 'Analiza mensajes de bancos (HDFC, City Union Bank, SBI, ICICI, Axis) localmente y envía una notificación para completar el registro.',
+    smsSenderLabel: 'Remitente',
+    smsMessageLabel: 'Mensaje SMS',
+    detectNotify: 'Detectar y Notificar',
+    sampleMessagesLabel: 'Probar Plantillas SMS',
+    completeInLedger: 'Completar Registro',
+    dismissLabel: 'Descartar',
+    pendingSmsNotificationTitle: 'Alerta Bancaria Detectada',
+    smsParseError: 'No se detectó un monto válido en el mensaje.',
+    trashLabel: 'Papelera',
+    trashTitle: 'Papelera (30 días)',
+    trashSubtitle: 'Los registros eliminados permanecen aquí 30 días antes de borrarse definitivamente.',
+    restoreLabel: 'Restaurar',
+    deleteForeverLabel: 'Eliminar Definitivamente',
+    emptyTrashLabel: 'Vaciar Papelera',
+    daysLeftSuffix: 'd restantes',
+    trashEmptyMsg: 'La papelera está vacía. Los registros eliminados se conservan 30 días.',
+    restoreAccountFirstMsg: 'Restaura primero la cuenta asociada desde la papelera.',
+    undoLabel: 'Deshacer',
+    deletedMovedToTrash: 'Movido a la Papelera (30 días)',
+    infoNetWorth: 'El Patrimonio Neto es Activos Totales menos Pasivos Totales.',
+    infoCashflow: 'Las transferencias mueven fondos entre tus cuentas sin alterar ingresos ni gastos.',
+    infoLoans: 'Controla cuentas por cobrar y préstamos por pagar con pagos parciales.',
+    infoDateTime: 'Selecciona cualquier fecha y hora pasada para pagos anteriores.',
+    infoBankSms: 'En Android lee SMS de HDFC, City Union Bank y otros bancos localmente y muestra una notificación.',
+    infoTrash: 'Los elementos eliminados se conservan en la papelera 30 días antes de purgarse.',
   },
   ta: {
     appTitle: 'ClearLedger',
@@ -313,6 +403,36 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationBundle> = {
     duePrefix: 'கெடு',
     importSuccessMsg: 'வெற்றிகரமாக இறக்குமதி செய்யப்பட்டது',
     importErrorMsg: 'கோப்பைப் படிக்க முடியவில்லை.',
+    timeLabel: 'நேரம்',
+    pastPaymentHint: 'முந்தைய கட்டணங்களைப் பதிவு செய்ய கடந்த தேதி மற்றும் நேரத்தைத் தேர்ந்தெடுக்கவும்.',
+    bankSmsLabel: 'வங்கி SMS',
+    bankSmsTitle: 'வங்கி SMS & பரிமாற்ற வாசிப்பாளர்',
+    bankSmsSubtitle: 'HDFC, City Union Bank (CUB), SBI, ICICI போன்ற இந்திய வங்கி SMS-களைப் படித்து பதிவை முடிக்க அறிவிப்பு காட்டும்.',
+    smsSenderLabel: 'அனுப்புநர்',
+    smsMessageLabel: 'வங்கி SMS செய்தி',
+    detectNotify: 'கண்டறி & அறிவி',
+    sampleMessagesLabel: 'மாதிரி வங்கி SMS-கள்',
+    completeInLedger: 'பதிவை முடி',
+    dismissLabel: 'நிராகரி',
+    pendingSmsNotificationTitle: 'வங்கி பரிவர்த்தனை கண்டறியப்பட்டது',
+    smsParseError: 'செய்தியில் சரியான தொகையைக் கண்டறிய முடியவில்லை.',
+    trashLabel: 'குப்பைத் தொட்டி',
+    trashTitle: 'குப்பைத் தொட்டி (30 நாட்கள்)',
+    trashSubtitle: 'நீக்கப்பட்ட பதிவுகள் நிரந்தரமாக அழிக்கப்படுவதற்கு முன் 30 நாட்கள் இங்கு இருக்கும்.',
+    restoreLabel: 'மீட்டமை',
+    deleteForeverLabel: 'நிரந்தரமாக நீக்கு',
+    emptyTrashLabel: 'காலி செய்',
+    daysLeftSuffix: 'நாள் மீதம்',
+    trashEmptyMsg: 'குப்பைத் தொட்டி காலியாக உள்ளது. நீக்கப்பட்டவை 30 நாட்கள் இங்கு பாதுகாக்கப்படும்.',
+    restoreAccountFirstMsg: 'இந்தப் பதிவை மீட்டமைக்க முதலில் இணைக்கப்பட்ட கணக்கை மீட்டமைக்கவும்.',
+    undoLabel: 'செயல்தவிர்',
+    deletedMovedToTrash: 'குப்பைத் தொட்டிக்கு நகர்த்தப்பட்டது (30 நாட்கள்)',
+    infoNetWorth: 'நிகர மதிப்பு = மொத்த சொத்துக்கள் கழித்தல் மொத்த பொறுப்புகள்.',
+    infoCashflow: 'பரிமாற்றங்கள் உங்கள் கணக்குகளுக்கு இடையே பணத்தை நகர்த்தும்.',
+    infoLoans: 'வரவேண்டிய மற்றும் செலுத்தவேண்டிய கடன்களைப் பின்தொடரவும்.',
+    infoDateTime: 'பழைய கட்டணங்களுக்கு கடந்த தேதி மற்றும் நேரத்தைத் தேர்ந்தெடுக்கவும்.',
+    infoBankSms: 'Android-ல் HDFC மற்றும் City Union Bank SMS-கள் தானாகப் படிக்கப்பட்டு அறிவிப்பு காட்டப்படும்.',
+    infoTrash: 'நீக்கப்பட்ட தரவுகள் 30 நாட்களுக்குப் பிறகு தானாகவே அழிக்கப்படும்.',
   },
   hi: {
     appTitle: 'ClearLedger',
@@ -389,6 +509,36 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationBundle> = {
     duePrefix: 'देय',
     importSuccessMsg: 'सफलतापूर्वक आयात किया गया',
     importErrorMsg: 'चयनित फ़ाइल पढ़ी नहीं जा सकी।',
+    timeLabel: 'समय',
+    pastPaymentHint: 'पिछले भुगतान दर्ज करने के लिए कोई भी पिछली तिथि और समय चुनें।',
+    bankSmsLabel: 'बैंक अलर्ट',
+    bankSmsTitle: 'बैंक SMS और ट्रांसफ़र रीडर',
+    bankSmsSubtitle: 'HDFC, City Union Bank (CUB), SBI, ICICI आदि भारतीय बैंकों के SMS को स्थानीय रूप से पढ़कर अधिसूचना भेजता है।',
+    smsSenderLabel: 'प्रेषक ID',
+    smsMessageLabel: 'बैंक SMS संदेश',
+    detectNotify: 'पता लगाएं और सूचित करें',
+    sampleMessagesLabel: 'बैंक SMS नमूने आज़माएं',
+    completeInLedger: 'प्रविष्टि पूरी करें',
+    dismissLabel: 'हटाएं',
+    pendingSmsNotificationTitle: 'बैंक लेन-देन मिला',
+    smsParseError: 'संदेश में मान्य लेन-देन राशि नहीं मिली।',
+    trashLabel: 'ट्रैश',
+    trashTitle: 'ट्रैश (30 दिन रिकवरी)',
+    trashSubtitle: 'हटाए गए लेन-देन, खाते और ऋण स्थायी रूप से हटने से पहले 30 दिनों तक यहाँ रहते हैं।',
+    restoreLabel: 'पुनर्स्थापित करें',
+    deleteForeverLabel: 'हमेशा के लिए हटाएं',
+    emptyTrashLabel: 'ट्रैश खाली करें',
+    daysLeftSuffix: 'दिन शेष',
+    trashEmptyMsg: 'ट्रैश खाली है। हटाए गए रिकॉर्ड 30 दिनों तक यहाँ सुरक्षित रहते हैं।',
+    restoreAccountFirstMsg: 'इस लेन-देन से पहले संबंधित खाते को ट्रैश से पुनर्स्थापित करें।',
+    undoLabel: 'पूर्ववत करें',
+    deletedMovedToTrash: 'ट्रैश में भेजा गया (30 दिन रिकवरी)',
+    infoNetWorth: 'निवल संपत्ति = सभी सक्रिय खातों की कुल संपत्ति घटा कुल देनदारियां।',
+    infoCashflow: 'स्थानांतरण केवल आपके खातों के बीच राशि बदलते हैं, आय या व्यय नहीं।',
+    infoLoans: 'प्राप्य और देय ऋणों तथा किस्तों को ट्रैक करें।',
+    infoDateTime: 'पिछले भुगतानों के लिए कोई भी पुरानी तिथि और समय चुनें।',
+    infoBankSms: 'Android पर HDFC और City Union Bank जैसे बैंकों के SMS स्थानीय रूप से पढ़कर नोटिफ़िकेशन दिया जाता है।',
+    infoTrash: 'हटाए गए रिकॉर्ड 30 दिनों तक ट्रैश में रहते हैं और फिर स्वतः साफ हो जाते हैं।',
   },
   fr: {
     appTitle: 'ClearLedger',
@@ -465,5 +615,36 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationBundle> = {
     duePrefix: 'Échéance',
     importSuccessMsg: 'Importation réussie',
     importErrorMsg: 'Impossible de lire le fichier sélectionné.',
+    timeLabel: 'Heure',
+    pastPaymentHint: 'Choisissez une date et une heure passées pour enregistrer d’anciens paiements.',
+    bankSmsLabel: 'Alertes SMS',
+    bankSmsTitle: 'Lecteur de SMS bancaires',
+    bankSmsSubtitle: 'Analyse localement les alertes SMS (HDFC, City Union Bank, SBI, ICICI, Axis) et envoie une notification pour compléter l’écriture.',
+    smsSenderLabel: 'Expéditeur',
+    smsMessageLabel: 'Message SMS bancaire',
+    detectNotify: 'Analyser et notifier',
+    sampleMessagesLabel: 'Modèles de SMS bancaires',
+    completeInLedger: 'Compléter l’écriture',
+    dismissLabel: 'Ignorer',
+    pendingSmsNotificationTitle: 'Alerte bancaire détectée',
+    smsParseError: 'Aucun montant de transaction valide détecté dans ce message.',
+    trashLabel: 'Corbeille',
+    trashTitle: 'Corbeille (30 jours)',
+    trashSubtitle: 'Les opérations, comptes et prêts supprimés sont conservés 30 jours avant suppression définitive.',
+    restoreLabel: 'Restaurer',
+    deleteForeverLabel: 'Supprimer définitivement',
+    emptyTrashLabel: 'Vider la corbeille',
+    daysLeftSuffix: 'j restants',
+    trashEmptyMsg: 'La corbeille est vide. Les éléments supprimés restent récupérables 30 jours.',
+    restoreAccountFirstMsg: 'Restaurez d’abord le compte lié depuis la corbeille.',
+    undoLabel: 'Annuler',
+    deletedMovedToTrash: 'Déplacé dans la corbeille (30 jours)',
+    infoNetWorth: 'Patrimoine net = Actifs totaux moins Passifs totaux.',
+    infoCashflow: 'Les virements déplacent des fonds entre vos comptes sans modifier vos revenus ni dépenses.',
+    infoLoans: 'Suivez les sommes dues et vos emprunts avec historique des paiements.',
+    infoDateTime: 'Sélectionnez n’importe quelle date et heure passée pour d’anciens paiements.',
+    infoBankSms: 'Sur Android, les SMS de HDFC, City Union Bank et autres banques sont lus localement avec notification.',
+    infoTrash: 'Les éléments supprimés restent dans la corbeille 30 jours avant purge automatique.',
   },
 };
+

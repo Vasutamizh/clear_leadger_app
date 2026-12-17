@@ -62,4 +62,40 @@
     <string name="msg_backup_restored">Restauradas %1$d cuentas y %2$d transacciones</string>
     <string name="msg_operation_failed">Error: %1$s</string>
     <string name="filter_all">Todos</string>
+
+    <string name="action_bank_alerts">Alertas SMS Bancarias</string>
+    <string name="action_trash">Papelera (30 días)</string>
+    <string name="action_undo">Deshacer</string>
+    <string name="action_restore">Restaurar</string>
+    <string name="action_delete_forever">Eliminar Definitivamente</string>
+    <string name="action_empty_trash">Vaciar Papelera</string>
+    <string name="action_detect_notify">Detectar y Notificar</string>
+    <string name="action_complete_in_ledger">Completar en ClearLedger</string>
+    <string name="action_grant_sms_permission">Activar Alertas SMS y Notificaciones</string>
+
+    <string name="label_date">Fecha</string>
+    <string name="label_time">Hora</string>
+    <string name="label_days_left">%1$dd rest.</string>
+    <string name="label_bank_sms_samples">Ejemplos de Bancos de India</string>
+    <string name="section_bank_sms">SMS Bancarios y Alertas</string>
+
+    <string name="hint_sms_sender">Remitente (ej. VM-HDFCBK, JD-CUBANK)</string>
+    <string name="hint_sms_body">Pega o prueba un SMS de HDFC o City Union Bank…</string>
+
+    <string name="info_net_worth">Patrimonio Neto = Activos Totales menos Pasivos Totales.</string>
+    <string name="info_date_time">Elige cualquier fecha y hora pasada para registrar pagos anteriores.</string>
+    <string name="info_bank_sms">Lee alertas SMS de bancos (HDFC Bank, City Union Bank / CUB, UPI) localmente y envía una notificación para completar el registro.</string>
+    <string name="info_trash">Los registros eliminados permanecen en la Papelera %1$d días antes de borrarse definitivamente.</string>
+
+    <string name="notification_channel_bank_alerts">Alertas Bancarias</string>
+    <string name="notification_tap_to_complete">Toca para completar "%1$s" en ClearLedger</string>
+    <string name="msg_moved_to_trash">"%1$s" movido a la Papelera (30 días)</string>
+    <string name="msg_restored_from_trash">"%1$s" restaurado</string>
+    <string name="msg_restore_account_first">Restaura primero la cuenta vinculada</string>
+    <string name="msg_trash_empty">La papelera está vacía</string>
+    <string name="msg_trash_emptied">Papelera vaciada</string>
+    <string name="msg_sms_permissions_granted">Alertas SMS y notificaciones activadas</string>
+    <string name="msg_sms_permission_needed">Permiso de notificación o SMS pendiente</string>
+    <string name="msg_sms_parse_failed">No se detectó un monto en el mensaje</string>
+    <string name="msg_notification_sent">Notificación enviada</string>
 </resources>

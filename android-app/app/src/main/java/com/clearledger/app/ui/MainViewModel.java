@@ -10,6 +10,7 @@ import com.clearledger.app.data.LedgerRepository;
 import com.clearledger.app.data.entity.AccountEntity;
 import com.clearledger.app.data.entity.LoanReceivableEntity;
 import com.clearledger.app.data.entity.TransactionEntity;
+import com.clearledger.app.data.entity.TrashEntryEntity;
 import com.clearledger.app.model.DebtDirection;
 import com.clearledger.app.model.TransactionType;
 import java.util.List;
@@ -28,6 +29,7 @@ public class MainViewModel extends AndroidViewModel {
     private final LiveData<List<AccountEntity>> accounts;
     private final LiveData<List<TransactionEntity>> transactions;
     private final LiveData<List<LoanReceivableEntity>> loansAndReceivables;
+    private final LiveData<List<TrashEntryEntity>> trashEntries;
     private final MediatorLiveData<BalanceSummary> summary = new MediatorLiveData<>();
 
     public MainViewModel(@NonNull Application application) {
@@ -36,6 +38,7 @@ public class MainViewModel extends AndroidViewModel {
         this.accounts = repository.observeAccounts();
         this.transactions = repository.observeTransactions();
         this.loansAndReceivables = repository.observeLoansAndReceivables();
+        this.trashEntries = repository.observeTrash();
 
         summary.addSource(accounts, a -> recomputeSummary());
         summary.addSource(loansAndReceivables, l -> recomputeSummary());
@@ -94,6 +97,10 @@ public class MainViewModel extends AndroidViewModel {
         return loansAndReceivables;
     }
 
+    public LiveData<List<TrashEntryEntity>> getTrashEntries() {
+        return trashEntries;
+    }
+
     public LiveData<BalanceSummary> getSummary() {
         return summary;
     }
@@ -110,6 +117,13 @@ public class MainViewModel extends AndroidViewModel {
         repository.deleteAccount(account);
     }
 
+    public void deleteAccount(
+            @NonNull AccountEntity account,
+            @Nullable LedgerRepository.TrashCallback callback
+    ) {
+        repository.deleteAccountWithTrash(account, callback);
+    }
+
     public void recordTransaction(
             @NonNull TransactionType type,
             long amountMinorUnits,
@@ -118,8 +132,22 @@ public class MainViewModel extends AndroidViewModel {
             @NonNull String category,
             @NonNull String note
     ) {
-        repository.recordTransaction(
+        recordTransaction(
                 type, amountMinorUnits, accountId, toAccountId, category, note, System.currentTimeMillis()
+        );
+    }
+
+    public void recordTransaction(
+            @NonNull TransactionType type,
+            long amountMinorUnits,
+            long accountId,
+            @Nullable Long toAccountId,
+            @NonNull String category,
+            @NonNull String note,
+            long occurredAtEpochMs
+    ) {
+        repository.recordTransaction(
+                type, amountMinorUnits, accountId, toAccountId, category, note, occurredAtEpochMs
         );
     }
 
@@ -129,6 +157,13 @@ public class MainViewModel extends AndroidViewModel {
 
     public void deleteTransaction(@NonNull TransactionEntity tx) {
         repository.deleteTransaction(tx);
+    }
+
+    public void deleteTransaction(
+            @NonNull TransactionEntity tx,
+            @Nullable LedgerRepository.TrashCallback callback
+    ) {
+        repository.deleteTransactionWithTrash(tx, callback);
     }
 
     public void addLoanOrReceivable(@NonNull LoanReceivableEntity entity) {
@@ -141,6 +176,32 @@ public class MainViewModel extends AndroidViewModel {
 
     public void deleteLoanOrReceivable(@NonNull LoanReceivableEntity entity) {
         repository.deleteLoanOrReceivable(entity);
+    }
+
+    public void deleteLoanOrReceivable(
+            @NonNull LoanReceivableEntity entity,
+            @Nullable LedgerRepository.TrashCallback callback
+    ) {
+        repository.deleteLoanWithTrash(entity, callback);
+    }
+
+    public void restoreFromTrash(
+            @NonNull TrashEntryEntity entry,
+            @Nullable LedgerRepository.RestoreCallback callback
+    ) {
+        repository.restoreFromTrash(entry, callback);
+    }
+
+    public void permanentlyDeleteTrash(@NonNull TrashEntryEntity entry) {
+        repository.permanentlyDeleteTrash(entry);
+    }
+
+    public void emptyTrash() {
+        repository.emptyTrash();
+    }
+
+    public void purgeExpiredTrash() {
+        repository.purgeExpiredTrash();
     }
 
     public void recordDebtRepayment(long loanId, long paymentMinorUnits, long accountId, @NonNull String note) {

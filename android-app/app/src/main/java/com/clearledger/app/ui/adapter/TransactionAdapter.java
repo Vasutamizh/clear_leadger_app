@@ -94,7 +94,8 @@ public class TransactionAdapter extends RecyclerView.Adapter<TransactionAdapter.
             }
         }
 
-        String dateStr = DateFormat.getDateInstance(DateFormat.MEDIUM).format(new Date(tx.occurredAtEpochMs));
+        String dateStr = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                .format(new Date(tx.occurredAtEpochMs));
         holder.binding.tvCategory.setText(tx.category.isBlank() ? subtitle : tx.category);
         holder.binding.tvSubtitle.setText(subtitle + " · " + dateStr + (tx.note.isBlank() ? "" : " · " + tx.note));
         holder.binding.tvAmount.setText(sign + CurrencyFormatter.formatMinorUnits(tx.amountMinorUnits, currencyCode));

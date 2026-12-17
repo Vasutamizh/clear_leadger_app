@@ -56,6 +56,9 @@ android {
         buildConfigField "int", "BACKUP_SCHEMA_VERSION", "${envInt('BACKUP_SCHEMA_VERSION', 1)}"
         buildConfigField "String", "EXPORT_CSV_FILENAME", "\"${envStr('EXPORT_CSV_FILENAME', 'clearledger-transactions.csv')}\""
         buildConfigField "String", "EXPORT_JSON_FILENAME", "\"${envStr('EXPORT_JSON_FILENAME', 'clearledger-backup.json')}\""
+        buildConfigField "int", "TRASH_RETENTION_DAYS", "${envInt('TRASH_RETENTION_DAYS', 30)}"
+        buildConfigField "int", "UNDO_TIMEOUT_SECONDS", "${envInt('UNDO_TIMEOUT_SECONDS', 6)}"
+        buildConfigField "String", "BANK_ALERT_CHANNEL_ID", "\"${envStr('BANK_ALERT_CHANNEL_ID', 'clearledger_bank_alerts')}\""
 
         javaCompileOptions {
             annotationProcessorOptions {

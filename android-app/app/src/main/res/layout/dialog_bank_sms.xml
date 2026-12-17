@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/surface_card">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/label_bank_sms_samples"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/btnInfoBankSms"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/bg_input_box"
+                android:contentDescription="@string/info_bank_sms"
+                android:padding="8dp"
+                android:src="@android:drawable/ic_dialog_info"
+                app:tint="@color/brand_primary" />
+        </LinearLayout>
+
+        <Spinner
+            android:id="@+id/spinnerBankSamples"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_input_box"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:popupBackground="@color/surface_card" />
+
+        <EditText
+            android:id="@+id/etSmsSender"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_input_box"
+            android:hint="@string/hint_sms_sender"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_muted" />
+
+        <EditText
+            android:id="@+id/etSmsBody"
+            android:layout_width="match_parent"
+            android:layout_height="112dp"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_input_box"
+            android:gravity="top|start"
+            android:hint="@string/hint_sms_body"
+            android:inputType="textMultiLine"
+            android:padding="12dp"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_muted" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnGrantSmsPermissions"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:text="@string/action_grant_sms_permission"
+            android:textColor="@color/brand_primary"
+            app:backgroundTint="@color/brand_primary_soft"
+            app:strokeColor="@color/border_hairline" />
+
+    </LinearLayout>
+</ScrollView>

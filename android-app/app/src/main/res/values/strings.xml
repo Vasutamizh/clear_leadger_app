@@ -62,4 +62,40 @@
     <string name="msg_backup_restored">Restored %1$d accounts and %2$d transactions</string>
     <string name="msg_operation_failed">Operation failed: %1$s</string>
     <string name="filter_all">All</string>
+
+    <string name="action_bank_alerts">Bank SMS Alerts</string>
+    <string name="action_trash">Trash (30 Days)</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_delete_forever">Delete Forever</string>
+    <string name="action_empty_trash">Empty Trash</string>
+    <string name="action_detect_notify">Detect &amp; Notify</string>
+    <string name="action_complete_in_ledger">Complete in ClearLedger</string>
+    <string name="action_grant_sms_permission">Enable SMS &amp; Notification Alerts</string>
+
+    <string name="label_date">Date</string>
+    <string name="label_time">Time</string>
+    <string name="label_days_left">%1$dd left</string>
+    <string name="label_bank_sms_samples">Indian Bank Samples</string>
+    <string name="section_bank_sms">Bank SMS &amp; Alerts</string>
+
+    <string name="hint_sms_sender">Sender ID (e.g. VM-HDFCBK, JD-CUBANK)</string>
+    <string name="hint_sms_body">Paste or test an HDFC / City Union Bank transaction SMS…</string>
+
+    <string name="info_net_worth">Net Worth = Total Assets minus Total Liabilities (Credit Cards &amp; Overdrafts).</string>
+    <string name="info_date_time">Pick any past date and time to backdate or log historical payments accurately.</string>
+    <string name="info_bank_sms">Reads transaction alerts from Indian banks (HDFC Bank, City Union Bank / CUB, SBI, ICICI, Axis, Kotak, UPI) locally on-device and posts a notification to complete the entry.</string>
+    <string name="info_trash">Deleted transactions, accounts, and loans stay in Trash for %1$d days before permanent removal. Restore items anytime within the window.</string>
+
+    <string name="notification_channel_bank_alerts">Bank Transaction Alerts</string>
+    <string name="notification_tap_to_complete">Tap to complete "%1$s" in ClearLedger</string>
+    <string name="msg_moved_to_trash">Moved "%1$s" to Trash (kept for 30 days)</string>
+    <string name="msg_restored_from_trash">Restored "%1$s"</string>
+    <string name="msg_restore_account_first">Restore the linked account first before restoring this transaction</string>
+    <string name="msg_trash_empty">Trash is empty</string>
+    <string name="msg_trash_emptied">Trash emptied</string>
+    <string name="msg_sms_permissions_granted">SMS &amp; Notification alerts enabled</string>
+    <string name="msg_sms_permission_needed">Notification or SMS permission not granted — use in-app complete</string>
+    <string name="msg_sms_parse_failed">Could not detect an amount from that message</string>
+    <string name="msg_notification_sent">Notification posted! Tap it or complete directly below.</string>
 </resources>

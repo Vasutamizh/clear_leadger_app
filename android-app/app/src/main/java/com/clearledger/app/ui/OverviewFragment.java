@@ -10,12 +10,14 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import com.clearledger.app.BuildConfig;
+import com.clearledger.app.R;
 import com.clearledger.app.data.entity.AccountEntity;
 import com.clearledger.app.data.entity.TransactionEntity;
 import com.clearledger.app.databinding.FragmentOverviewBinding;
 import com.clearledger.app.ui.adapter.TransactionAdapter;
 import com.clearledger.app.util.CurrencyFormatter;
 import com.clearledger.app.util.LocaleHelper;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.List;
 
 public class OverviewFragment extends Fragment {
@@ -45,6 +47,12 @@ public class OverviewFragment extends Fragment {
         binding.rvRecentTransactions.setAdapter(adapter);
 
         String currency = LocaleHelper.getPreferredCurrency(requireContext());
+
+        binding.btnInfoNetWorth.setOnClickListener(v -> new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.label_net_worth)
+                .setMessage(R.string.info_net_worth)
+                .setPositiveButton(android.R.string.ok, null)
+                .show());
 
         viewModel.getSummary().observe(getViewLifecycleOwner(), summary -> {
             if (summary == null) return;

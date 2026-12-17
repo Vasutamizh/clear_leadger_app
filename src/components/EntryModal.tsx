@@ -12,9 +12,21 @@ import type {
   TransactionType,
 } from '../types/ledger';
 import { parseMajorToMinor } from '../utils/ledgerEngine';
+import { InfoTip } from './InfoTip';
+
+export interface TransactionPrefill {
+  type?: TransactionType;
+  amountMinorUnits?: number;
+  accountId?: number;
+  toAccountId?: number | null;
+  category?: string;
+  note?: string;
+  occurredAtEpochMs?: number;
+  pendingAlertId?: string;
+}
 
 export type ModalMode =
-  | { kind: 'transaction'; existing?: LedgerTransaction }
+  | { kind: 'transaction'; existing?: LedgerTransaction; prefill?: TransactionPrefill }
   | { kind: 'account'; existing?: Account }
   | { kind: 'loan'; existing?: LoanReceivable }
   | { kind: 'repayment'; loan: LoanReceivable };
@@ -74,6 +86,37 @@ function minorToPlainString(minor: number, currency: CurrencyCode): string {
   return (minor / Math.pow(10, decimals)).toFixed(decimals);
 }
 
+function toLocalDateInput(epochMs: number): string {
+  const d = new Date(epochMs);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function toLocalTimeInput(epochMs: number): string {
+  const d = new Date(epochMs);
+  const h = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${h}:${min}`;
+}
+
+function combineLocalDateTime(dateStr: string, timeStr: string): number {
+  const [y, m, d] = dateStr.split('-').map((n) => Number.parseInt(n, 10));
+  const [hh, mm] = timeStr.split(':').map((n) => Number.parseInt(n, 10));
+  if (!y || !m || !d) return Date.now();
+  const parsed = new Date(
+    y,
+    m - 1,
+    d,
+    Number.isFinite(hh) ? hh : 12,
+    Number.isFinite(mm) ? mm : 0,
+    0,
+    0
+  );
+  return Number.isNaN(parsed.getTime()) ? Date.now() : parsed.getTime();
+}
+
 export function EntryModal({
   mode,
   accounts,
@@ -88,31 +131,34 @@ export function EntryModal({
   onDeleteLoan,
   onSubmitRepayment,
 }: EntryModalProps) {
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const nowMs = Date.now();
 
   const existingTx = mode.kind === 'transaction' ? mode.existing : undefined;
+  const prefillTx = mode.kind === 'transaction' ? mode.prefill : undefined;
   const existingAcc = mode.kind === 'account' ? mode.existing : undefined;
   const existingLoan = mode.kind === 'loan' ? mode.existing : undefined;
 
+  const initialTxTimestamp = existingTx?.occurredAtEpochMs ?? prefillTx?.occurredAtEpochMs ?? nowMs;
+
   // Transaction state
-  const [txType, setTxType] = useState<TransactionType>(existingTx?.type ?? 'EXPENSE');
+  const [txType, setTxType] = useState<TransactionType>(existingTx?.type ?? prefillTx?.type ?? 'EXPENSE');
   const [amountStr, setAmountStr] = useState(() => {
     if (existingTx) return minorToPlainString(existingTx.amountMinorUnits, currency);
+    if (prefillTx?.amountMinorUnits) return minorToPlainString(prefillTx.amountMinorUnits, currency);
     if (existingAcc) return minorToPlainString(existingAcc.balanceMinorUnits, currency);
     if (existingLoan) return minorToPlainString(existingLoan.principalMinorUnits, currency);
     return '';
   });
   const [fromAccountId, setFromAccountId] = useState<number>(
-    existingTx?.accountId ?? existingLoan?.linkedAccountId ?? accounts[0]?.id ?? 0
+    existingTx?.accountId ?? prefillTx?.accountId ?? existingLoan?.linkedAccountId ?? accounts[0]?.id ?? 0
   );
   const [toAccountId, setToAccountId] = useState<number>(
-    existingTx?.toAccountId ?? accounts[1]?.id ?? accounts[0]?.id ?? 0
+    existingTx?.toAccountId ?? prefillTx?.toAccountId ?? accounts[1]?.id ?? accounts[0]?.id ?? 0
   );
-  const [category, setCategory] = useState(existingTx?.category ?? '');
-  const [note, setNote] = useState(existingTx?.note ?? existingLoan?.note ?? '');
-  const [dateStr, setDateStr] = useState(
-    existingTx ? new Date(existingTx.occurredAtEpochMs).toISOString().slice(0, 10) : todayIso
-  );
+  const [category, setCategory] = useState(existingTx?.category ?? prefillTx?.category ?? '');
+  const [note, setNote] = useState(existingTx?.note ?? prefillTx?.note ?? existingLoan?.note ?? '');
+  const [dateStr, setDateStr] = useState(() => toLocalDateInput(initialTxTimestamp));
+  const [timeStr, setTimeStr] = useState(() => toLocalTimeInput(initialTxTimestamp));
 
   // Account state
   const [accName, setAccName] = useState(existingAcc?.name ?? '');
@@ -127,8 +173,8 @@ export function EntryModal({
   );
   const [dueDateStr, setDueDateStr] = useState(
     existingLoan
-      ? new Date(existingLoan.dueAtEpochMs).toISOString().slice(0, 10)
-      : new Date(Date.now() + appConfig.defaultLoanDueDays * 86_400_000).toISOString().slice(0, 10)
+      ? toLocalDateInput(existingLoan.dueAtEpochMs)
+      : toLocalDateInput(nowMs + appConfig.defaultLoanDueDays * 86_400_000)
   );
 
   const handleSubmit = (e: FormEvent) => {
@@ -147,7 +193,7 @@ export function EntryModal({
             category.trim() ||
             (txType === 'EXPENSE' ? t.expense : txType === 'INCOME' ? t.income : t.transfer),
           note: note.trim(),
-          occurredAtEpochMs: new Date(dateStr + 'T12:00:00').getTime() || Date.now(),
+          occurredAtEpochMs: combineLocalDateTime(dateStr, timeStr),
         },
         existingTx
       );
@@ -278,7 +324,7 @@ export function EntryModal({
                 ))}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1.5">
                     {t.amountLabel} ({currency})
@@ -295,14 +341,26 @@ export function EntryModal({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                    {t.dateLabel}
+                  <label className="flex items-center gap-1 text-xs font-medium text-slate-600 mb-1.5">
+                    <span>{t.dateLabel}</span>
+                    <InfoTip text={t.infoDateTime} label={t.pastPaymentHint} />
                   </label>
                   <input
                     type="date"
                     value={dateStr}
                     onChange={(e) => setDateStr(e.target.value)}
                     className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F4C5C]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                    {t.timeLabel}
+                  </label>
+                  <input
+                    type="time"
+                    value={timeStr}
+                    onChange={(e) => setTimeStr(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#0F4C5C]"
                   />
                 </div>
               </div>

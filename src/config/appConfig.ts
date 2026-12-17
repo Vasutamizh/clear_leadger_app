@@ -51,4 +51,14 @@ export const appConfig = {
   exportCsvFilename: readString('VITE_EXPORT_CSV_FILENAME', 'clearledger-transactions.csv'),
   exportJsonFilename: readString('VITE_EXPORT_JSON_FILENAME', 'clearledger-backup.json'),
   androidZipFilename: readString('VITE_ANDROID_ZIP_FILENAME', 'ClearLedger-Android-Java17.zip'),
+  trashRetentionDays: readInt('VITE_TRASH_RETENTION_DAYS', 30),
+  undoTimeoutSeconds: readInt('VITE_UNDO_TIMEOUT_SECONDS', 6),
+  supportedBanks: readString(
+    'VITE_SUPPORTED_BANKS',
+    'HDFC,City Union Bank,CUB,SBI,ICICI,Axis,Kotak'
+  )
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
 };
+
